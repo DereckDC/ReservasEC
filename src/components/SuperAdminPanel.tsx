@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   Users, ShieldAlert, FolderTree, Building, Plus, Trash2, Edit, Save, 
   Check, X, Sparkles, MapPin, Phone, MessageSquare, Image, Star,
-  TrendingUp, DollarSign, Calendar as CalendarIcon, Activity, PieChart as PieIcon, RefreshCw, BarChart3
+  TrendingUp, DollarSign, Calendar as CalendarIcon, Activity, PieChart as PieIcon, RefreshCw, BarChart3, KeyRound
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, 
@@ -13,6 +13,7 @@ import { fileToBase64Optimized } from '../lib/imageUtils';
 import { Profile, Category, Business, UserRole, Appointment, Service } from '../types';
 import type { SuperadminTab } from '../App';
 import LeadsPanel from './LeadsPanel';
+import SetPasswordModal from './SetPasswordModal';
 
 interface SuperAdminPanelProps {
   onNavigateBack: () => void;
@@ -66,6 +67,7 @@ export default function SuperAdminPanel({
   const [bizGalleryMode, setBizGalleryMode] = useState<'upload' | 'link'>('upload');
 
   const [editingBizId, setEditingBizId] = useState<string | null>(null);
+  const [passwordTarget, setPasswordTarget] = useState<Profile | null>(null);
 
   const handleSelectBusinessForEdit = (biz: Business) => {
     setEditingBizId(biz.id);
@@ -552,6 +554,13 @@ export default function SuperAdminPanel({
                       </td>
                       <td className="p-4 text-right">
                         <div className="flex justify-end gap-2">
+                          <button
+                            onClick={() => setPasswordTarget(u)}
+                            className="flex items-center gap-1 text-xs border border-[#2d333b] text-[#e2e8f0]/80 hover:text-[#c5a059] hover:border-[#c5a059]/40 rounded p-1.5"
+                            title="Asignar contraseña"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" /> Contraseña
+                          </button>
                           <select
                             value={u.role}
                             onChange={(e) => {
@@ -1073,6 +1082,9 @@ export default function SuperAdminPanel({
         )}
 
       </div>
+      {passwordTarget && (
+        <SetPasswordModal user={passwordTarget} onClose={() => setPasswordTarget(null)} />
+      )}
     </div>
   );
 }

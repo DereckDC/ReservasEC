@@ -9,8 +9,7 @@
     "start": "node dist/server.cjs",
     "lint": "tsc --noEmit",
     "test": "vitest run",
-    "clean": "rm -rf dist",
-    "demo:password": "tsx scripts/set-demo-password.ts"
+    "clean": "rm -rf dist"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.2",

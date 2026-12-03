@@ -66,13 +66,7 @@ Para probar con el SRI, configura en el panel **Facturación SRI** el RUC real, 
 - En producción define `APP_URL` con el dominio real; se usa en el canonical y el sitemap. Para mejores vistas previas, cambia `DEFAULT_OG_IMAGE` en `src/content/landing.ts` por una imagen propia de 1200×630.
 
 ### Cuentas del negocio demo
-Las cuentas `admin@barberiademo.ec` (dueño), `carlos@barberiademo.ec` y `andrea@barberiademo.ec` (profesionales) se crean sin contraseña. Con `SUPABASE_SERVICE_ROLE_KEY` en `.env`, ejecuta:
-
-```bash
-npm run demo:password
-```
-
-El comando genera una contraseña segura por cuenta y las muestra solo en tu terminal; no se guardan en ningún archivo. Si prefieres elegir una tú, usa `npm run demo:password -- --manual`.
+Las cuentas `admin@barberiademo.ec` (dueño), `carlos@barberiademo.ec` y `andrea@barberiademo.ec` (profesionales) se crean sin contraseña. Para asignarla, el súper administrador entra a **Súper Admin › Gestión de Roles** y usa el botón **Contraseña** de cada usuario. Requiere `SUPABASE_SERVICE_ROLE_KEY` en el servidor.
 
 ## Puesta en marcha local
 

@@ -496,6 +496,11 @@ export const db = {
     if (error) throw rpcError(error);
   },
 
+  /** Solo súper administrador: asigna la contraseña de un usuario. */
+  async setUserPassword(userId: string, password: string): Promise<void> {
+    await apiFetch(`/api/admin/users/${userId}/password`, { body: { password } });
+  },
+
   // --- EQUIPO (MEMBRESÍAS) ---
   async findProfileByEmail(businessId: string, email: string): Promise<Profile | null> {
     if (!supabase) return null;

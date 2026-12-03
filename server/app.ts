@@ -6,6 +6,7 @@ import { leadsRouter } from './routes/leads.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { paymentsRouter } from './routes/payments.js';
 import { sriRouter } from './routes/sri.js';
+import { usersRouter } from './routes/users.js';
 import { seoRouter } from './seo.js';
 
 /** Crea la app Express con todas las rutas /api. Se usa en local (server.ts) y en Vercel (api/index.ts). */
@@ -38,6 +39,7 @@ export function createApp() {
   api.use(paymentsRouter);
   api.use(leadsRouter);
   api.use(sriRouter);
+  api.use(usersRouter);
   api.use((_req, res) => {
     res.status(404).json({ success: false, error: 'Ruta no encontrada' });
   });
