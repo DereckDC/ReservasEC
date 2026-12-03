@@ -233,8 +233,7 @@ export default function SuperAdminPanel({
       {/* Cabecera */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-5 mb-6 gap-4">
         <div>
-          <span className="text-[10px] uppercase font-bold text-[#c5a059] tracking-widest block">Módulo de Súper Administrador Global</span>
-          <h1 className="font-display italic font-bold text-3xl text-[#c5a059] tracking-tight mt-1">
+          <h1 className="font-display italic font-bold text-3xl text-[#c5a059] tracking-tight">
             Consola de Súper Administración
           </h1>
           <p className="text-slate-600 text-sm mt-1">Modifica roles de usuarios, crea categorías del ecosistema y añade nuevas empresas al catálogo.</p>

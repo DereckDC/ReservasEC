@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowRight, BarChart3, BellRing, CalendarCheck, CalendarClock, Check, ChevronDown, CreditCard, Globe2,
-  Loader2, MessageCircle, ShieldCheck, Sparkles, Store, Users, X, Zap, ClipboardList, Smartphone,
+  Loader2, MessageCircle, ShieldCheck, Sparkles, Users, X, ClipboardList, Smartphone,
 } from 'lucide-react';
 import { db } from '../lib/db';
 import { slugify } from '../lib/format';
@@ -303,9 +303,6 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
         </div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-24 lg:pt-24 lg:pb-32 grid lg:grid-cols-2 gap-14 items-center">
           <motion.div {...fadeUp} className="space-y-6">
-            <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#c5a059] bg-[#c5a059]/10 border border-[#c5a059]/30 px-3 py-1.5 rounded-full">
-              <Store className="w-3.5 h-3.5" /> Para negocios de servicios en Ecuador
-            </span>
             <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-6xl leading-[1.05] tracking-tight">
               Tu agenda llena, <span className="italic text-[#c5a059]">sin perseguir clientes</span> por WhatsApp.
             </h1>
@@ -396,9 +393,6 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
       {/* PAYPHONE */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28 grid lg:grid-cols-2 gap-14 items-center">
         <motion.div {...fadeUp} className="space-y-5">
-          <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#ff8a3d]">
-            <Zap className="w-3.5 h-3.5" /> Pagos integrados con PayPhone
-          </span>
           <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">Cobra al reservar y olvídate de las inasistencias</h2>
           <p className="text-[#e2e8f0]/70 leading-relaxed">
             Tú decides por servicio: pago en el local, un abono (por ejemplo 30 %) o el pago total. El cliente paga con tarjeta o con la app

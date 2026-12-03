@@ -396,8 +396,7 @@ export default function BusinessDetail({
                   <ImageIcon className="w-6 h-6" />
                 </div>
               )}
-              <div className="space-y-0.5">
-                <span className="text-[9px] uppercase font-bold text-[#c5a059] tracking-wider block">✓ Paso 1 Completado — Servicio Seleccionado</span>
+              <div className="space-y-0.5">
                 <h4 className="font-display italic font-bold text-base text-[#e2e8f0]">{selectedService.name}</h4>
                 <p className="text-xs text-[#e2e8f0]/60 line-clamp-1 max-w-xl">{selectedService.description}</p>
               </div>
@@ -595,9 +594,8 @@ export default function BusinessDetail({
           <div className="bg-[#16191f] rounded-2xl shadow-2xl border border-[#2d333b] max-w-lg w-full overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Cabecera Modal */}
             <div className="bg-[#0f1115] border-b border-[#2d333b] p-6 flex justify-between items-start">
-              <div>
-                <span className="text-[9px] uppercase font-bold text-[#c5a059] tracking-wider block">Credenciales Oficiales</span>
-                <h3 className="font-display italic font-bold text-lg leading-tight mt-1 text-[#c5a059]">Certificaciones Profesionales</h3>
+              <div>
+                <h3 className="font-display italic font-bold text-lg leading-tight text-[#c5a059]">Certificaciones Profesionales</h3>
                 <p className="text-[#e2e8f0]/60 text-xs mt-0.5">{business.name}</p>
               </div>
               <button 

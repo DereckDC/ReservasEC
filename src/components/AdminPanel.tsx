@@ -594,9 +594,8 @@ export default function AdminPanel({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-slate-900" id="admin-panel">
       {/* Cabecera */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-5 mb-6 gap-4">
-        <div>
-          <span className="text-[10px] uppercase font-bold text-[#c5a059] tracking-widest block">Panel de Control Operativo</span>
-          <h1 className="font-display italic font-bold text-3xl text-[#c5a059] tracking-tight mt-1">
+        <div>
+          <h1 className="font-display italic font-bold text-3xl text-[#c5a059] tracking-tight">
             {business?.name || 'Administración de Negocio'}
           </h1>
           <p className="text-slate-600 text-sm mt-1">Sincroniza agendas, edita servicios, profesionales y mide el rendimiento en tiempo real.</p>
@@ -2296,8 +2295,7 @@ export default function AdminPanel({
           <div className="bg-[#16191f] rounded-2xl shadow-2xl border border-[#2d333b] max-w-7xl w-full overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
             {/* Header */}
             <div className="bg-[#0f1115] border-b border-[#2d333b] p-5 flex justify-between items-start">
-              <div>
-                <span className="text-[10px] font-bold text-[#c5a059] uppercase tracking-widest block mb-1 font-mono">Ficha de Paciente</span>
+              <div>
                 <h3 className="font-display italic font-bold text-lg text-white">Atención & Historial Clínico</h3>
                 <p className="text-[#e2e8f0]/50 text-[11px] mt-0.5">
                   Paciente: <span className="font-bold text-[#e2e8f0]">{attendingApt.client_name}</span> &bull; Cita: <span className="font-mono text-[#c5a059]">{attendingApt.appointment_date} ({attendingApt.start_time})</span>

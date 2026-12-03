@@ -264,8 +264,7 @@ export default function BookingCalendar({
     <div className="bg-[#1c2128] rounded-xl border border-[#2d333b] shadow-2xl overflow-hidden" id="booking-wizard">
       {/* Cabecera del Servicio */}
       <div className="bg-[#0f1115] border-b border-[#2d333b] p-5 flex justify-between items-center">
-        <div>
-          <span className="block text-[9px] uppercase font-bold tracking-widest text-[#c5a059]">Paso Final</span>
+        <div>
           <h3 className="font-display italic font-bold text-lg leading-tight text-[#e2e8f0]">{service.name}</h3>
           <span className="text-[#e2e8f0]/60 text-xs">{service.duration_minutes} minutos • ${service.price}</span>
           {paymentMode !== 'none' && (
