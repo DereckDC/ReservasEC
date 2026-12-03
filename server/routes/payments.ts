@@ -264,7 +264,7 @@ paymentsRouter.post(
         ...amounts,
         clientTransactionId,
         storeId: settings.store_id,
-        reference: `${isBalance ? 'Saldo ' : ''}${apt.service?.name || 'Cita'} - ${apt.business?.name || 'AgendaEC'}`,
+        reference: `${isBalance ? 'Saldo ' : ''}${apt.service?.name || 'Cita'} - ${apt.business?.name || 'ReservasEC'}`,
         email: user.email,
         responseUrl: `${env.appUrl}/pago/respuesta`,
         cancellationUrl: `${env.appUrl}/pago/respuesta?cancelado=1&clientTransactionId=${encodeURIComponent(clientTransactionId)}`,

@@ -10,7 +10,7 @@ import { DEFAULT_OG_IMAGE, FAQS, HOME_SEO, LANDING_SEO, PLANS } from '../src/con
 import { env } from './env.js';
 import { escapeHtml } from './lib/email.js';
 
-const SITE_NAME = 'AgendaEC';
+const SITE_NAME = 'ReservasEC';
 const PRIVATE_ROUTES = ['admin', 'superadmin', 'my-appointments'];
 const DAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -185,7 +185,7 @@ async function homePage(): Promise<PageSeo> {
     canonical: absolute('/'),
     robots: 'index,follow,max-image-preview:large',
     image: DEFAULT_OG_IMAGE,
-    imageAlt: 'Reserva citas online con AgendaEC',
+    imageAlt: 'Reserva citas online con ReservasEC',
     ogType: 'website',
     structuredData: [
       {
@@ -195,7 +195,7 @@ async function homePage(): Promise<PageSeo> {
           { '@type': 'WebSite', '@id': `${env.appUrl}/#website`, url: env.appUrl, name: SITE_NAME, inLanguage: 'es-EC', publisher: { '@id': `${env.appUrl}/#organization` } },
           {
             '@type': 'ItemList',
-            name: 'Negocios en AgendaEC',
+            name: 'Negocios en ReservasEC',
             itemListElement: businesses.map((b, i) => ({ '@type': 'ListItem', position: i + 1, url: absolute(`/${b.slug}`), name: b.name })),
           },
         ],
@@ -216,7 +216,7 @@ function landingPage(path: string): PageSeo {
     canonical: absolute('/negocios'),
     robots: path === '/negocios' ? 'index,follow,max-image-preview:large' : 'noindex,follow',
     image: DEFAULT_OG_IMAGE,
-    imageAlt: 'Agenda online para negocios con AgendaEC',
+    imageAlt: 'Agenda online para negocios con ReservasEC',
     ogType: 'website',
     structuredData: [
       {

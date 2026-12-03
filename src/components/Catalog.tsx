@@ -16,7 +16,7 @@ const getWhatsAppUrl = (phone: string) => {
   } else if (clean.length === 9 && !clean.startsWith('593') && !clean.startsWith('34')) {
     finalPhone = '593' + clean;
   }
-  const text = encodeURIComponent('vengo de AgendaEC quisiera mas informacion sobre su negocio');
+  const text = encodeURIComponent('vengo de ReservasEC quisiera mas informacion sobre su negocio');
   return `https://wa.me/${finalPhone}?text=${text}`;
 };
 
@@ -273,7 +273,7 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
             </button>
           )}
           <a
-            href="https://wa.me/593984056660?text=tengo%20un%20negocio%20para%20AgendaEC"
+            href="https://wa.me/593984056660?text=tengo%20un%20negocio%20para%20ReservasEC"
             target="_blank"
             rel="noopener noreferrer"
             className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba56] text-white font-bold text-xs uppercase tracking-wider px-6 py-3.5 rounded-xl transition-all shadow-lg hover:translate-y-[-1px] select-none cursor-pointer"

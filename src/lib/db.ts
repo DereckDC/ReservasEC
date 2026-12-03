@@ -105,7 +105,7 @@ const safeNotifyAppointment = async (payload: { appointmentId: string; event?: '
   try {
     await apiFetch('/api/notify/appointment', { body: payload });
   } catch (e) {
-    console.warn('[AgendaEC] Notificación de cita no enviada:', e);
+    console.warn('[ReservasEC] Notificación de cita no enviada:', e);
   }
 };
 

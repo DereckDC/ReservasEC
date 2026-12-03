@@ -28,7 +28,7 @@ const getWhatsAppUrl = (phone: string) => {
   } else if (clean.length === 9 && !clean.startsWith('593') && !clean.startsWith('34')) {
     finalPhone = '593' + clean;
   }
-  const text = encodeURIComponent('vengo de AgendaEC quisiera mas informacion sobre su negocio');
+  const text = encodeURIComponent('vengo de ReservasEC quisiera mas informacion sobre su negocio');
   return `https://wa.me/${finalPhone}?text=${text}`;
 };
 
@@ -70,8 +70,8 @@ export default function BusinessDetail({
   // SEO al navegar dentro de la SPA (la primera carga ya trae la meta desde el servidor)
   useSeo({
     title: business
-      ? `${business.name}${multiBranch && selectedBranch ? ` – ${selectedBranch.name}` : ''} · Reserva tu cita online | AgendaEC`
-      : 'AgendaEC',
+      ? `${business.name}${multiBranch && selectedBranch ? ` – ${selectedBranch.name}` : ''} · Reserva tu cita online | ReservasEC`
+      : 'ReservasEC',
     description: business
       ? `${(business.description || business.category).slice(0, 120)} Reserva online en ${contactAddress}.`.slice(0, 160)
       : undefined,
@@ -707,7 +707,7 @@ export default function BusinessDetail({
                         <span className="block text-xs text-[#e2e8f0]/70 mt-1 font-medium">{cert.institution}</span>
                         <div className="flex flex-wrap items-center gap-1.5 mt-2">
                           <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5">
-                            <Check className="w-3 h-3" /> Verificado por AgendaEC
+                            <Check className="w-3 h-3" /> Verificado por ReservasEC
                           </span>
                           <span className="text-[10px] text-[#e2e8f0]/40 font-mono font-medium">Año: {cert.year}</span>
                         </div>

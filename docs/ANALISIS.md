@@ -1,4 +1,4 @@
-# Análisis de ReservasEC (AgendaEC) — diagnóstico inicial
+# Análisis de ReservasEC (ReservasEC) — diagnóstico inicial
 
 Fecha: 2026-11-28. Basado en lectura de `server.ts`, `supabase_schema.sql`, `src/lib/db.ts`, `src/types.ts`, `BookingCalendar.tsx`, `App.tsx` y configuración.
 

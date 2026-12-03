@@ -108,7 +108,7 @@ export function downloadRide(invoice: ElectronicInvoice, emisor: TaxSettings, bu
 
   doc.setFontSize(7);
   doc.setTextColor(120);
-  doc.text('Documento generado por AgendaEC. Valide este comprobante en srienlinea.sri.gob.ec con la clave de acceso.', left, 285);
+  doc.text('Documento generado por ReservasEC. Valide este comprobante en srienlinea.sri.gob.ec con la clave de acceso.', left, 285);
   doc.save(`factura-${invoice.numero}.pdf`);
 }
 

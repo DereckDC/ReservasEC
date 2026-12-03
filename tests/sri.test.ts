@@ -98,7 +98,7 @@ function crearP12(password: string) {
   cert.validity.notAfter = new Date(Date.now() + 365 * 86400000);
   const attrs = [
     { shortName: 'CN', value: 'PRUEBA FIRMA' },
-    { shortName: 'O', value: 'AgendaEC Tests' },
+    { shortName: 'O', value: 'ReservasEC Tests' },
     { shortName: 'C', value: 'EC' },
   ];
   cert.setSubject(attrs);

@@ -38,7 +38,7 @@ export default function SubscriptionBanner({ business }: { business: Business })
           </span>
         </div>
         <a
-          href={contactUrl(`Hola, quiero activar mi plan de AgendaEC para "${business.name}".`)}
+          href={contactUrl(`Hola, quiero activar mi plan de ReservasEC para "${business.name}".`)}
           target="_blank"
           rel="noopener noreferrer"
           className="shrink-0 inline-flex items-center justify-center gap-1.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-4 py-2.5 rounded-lg"
@@ -66,7 +66,7 @@ export default function SubscriptionBanner({ business }: { business: Business })
         </span>
       </div>
       <a
-        href={contactUrl(`Hola, estoy probando AgendaEC con "${business.name}" y quiero elegir mi plan.`)}
+        href={contactUrl(`Hola, estoy probando ReservasEC con "${business.name}" y quiero elegir mi plan.`)}
         target="_blank"
         rel="noopener noreferrer"
         className="shrink-0 inline-flex items-center justify-center gap-1.5 bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115] font-bold text-xs px-4 py-2.5 rounded-lg"

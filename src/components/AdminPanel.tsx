@@ -337,7 +337,7 @@ export default function AdminPanel({
     try {
       const profile = await db.findProfileByEmail(businessId, linkEmail.trim());
       if (!profile) {
-        alert('No existe una cuenta con ese correo. La persona debe registrarse primero en AgendaEC.');
+        alert('No existe una cuenta con ese correo. La persona debe registrarse primero en ReservasEC.');
         return;
       }
       setAllProfiles(prev => (prev.some(p => p.id === profile.id) ? prev : [...prev, profile]));

@@ -343,7 +343,7 @@ export default function App() {
 
   /** Abre el modal de acceso del Header (login o registro). */
   const openAuthModal = (mode: 'login' | 'signup' = 'login') => {
-    window.dispatchEvent(new CustomEvent('agendaec:open-auth', { detail: { mode } }));
+    window.dispatchEvent(new CustomEvent('reservasec:open-auth', { detail: { mode } }));
   };
 
   /** Navega al panel de negocio sin depender del estado previo (útil tras crear un negocio). */
@@ -362,7 +362,7 @@ export default function App() {
       ? { title: HOME_SEO.title, description: HOME_SEO.description, path: '/' }
       : currentView === 'landing'
         ? { title: LANDING_SEO.title, description: LANDING_SEO.description, path: '/negocios' }
-        : { title: 'AgendaEC', noindex: true, skip: currentView.startsWith('business:') }
+        : { title: 'ReservasEC', noindex: true, skip: currentView.startsWith('business:') }
   );
 
   const STATIC_VIEWS = ['landing', 'payment-result', 'payment-mock'];
@@ -501,7 +501,7 @@ export default function App() {
       <footer className="bg-white border-t border-slate-200 py-6" id="app-footer">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-center items-center">
           <p className="text-xs text-black font-bold text-center">
-            &copy; 2026 AgendaEC - Maqyasoft
+            &copy; 2026 ReservasEC - Maqyasoft
           </p>
         </div>
       </footer>
@@ -529,7 +529,7 @@ export default function App() {
               </div>
 
               <p className="text-[10px] text-[#e2e8f0]/40 bg-[#1c2128]/50 p-2.5 rounded-lg border border-[#2d333b]/50">
-                Al presionar aceptar, serás redireccionado al catálogo de negocios de AgendaEC para explorar todos nuestros establecimientos y servicios.
+                Al presionar aceptar, serás redireccionado al catálogo de negocios de ReservasEC para explorar todos nuestros establecimientos y servicios.
               </p>
 
               <button

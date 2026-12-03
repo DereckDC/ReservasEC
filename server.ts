@@ -47,7 +47,7 @@ async function startServer() {
   }
 
   app.listen(env.port, '0.0.0.0', () => {
-    console.log(`[AgendaEC] Servidor en http://localhost:${env.port}`);
+    console.log(`[ReservasEC] Servidor en http://localhost:${env.port}`);
     if (!env.supabaseServiceRoleKey) {
       console.warn('⚠️  Falta SUPABASE_SERVICE_ROLE_KEY: pagos, leads, notificaciones y facturación SRI no funcionarán.');
       return;

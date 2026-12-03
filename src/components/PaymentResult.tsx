@@ -12,7 +12,7 @@ interface PaymentResultProps {
  * Página de retorno de PayPhone (/pago/respuesta?id=...&clientTransactionId=...).
  * Confirma la transacción en el servidor de inmediato (PayPhone reversa si no se confirma en 5 minutos).
  */
-const LAST_PAYMENT_KEY = 'agendaec:last-payment';
+const LAST_PAYMENT_KEY = 'reservasec:last-payment';
 
 export default function PaymentResult({ onNavigate }: PaymentResultProps) {
   const [payment, setPayment] = useState<PaymentSummary | null>(null);

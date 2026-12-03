@@ -108,7 +108,7 @@ export default function ScheduleSettingsPanel({ business, professionals, branche
     try {
       const profile = await db.findProfileByEmail(business.id, memberEmail);
       if (!profile) {
-        notify('error', 'No existe una cuenta con ese correo. Pide a la persona que se registre primero en AgendaEC.');
+        notify('error', 'No existe una cuenta con ese correo. Pide a la persona que se registre primero en ReservasEC.');
         return;
       }
       if (memberRole === 'branch_admin' && !memberBranch) {

@@ -340,7 +340,7 @@ async function sendInvoiceEmail(invoice: any) {
   const { data: biz } = await getAdminClient().from('businesses').select('name').eq('id', invoice.business_id).maybeSingle();
   await sendMail(
     [invoice.buyer_email],
-    `Factura electrónica ${invoice.numero} · ${biz?.name || 'AgendaEC'}`,
+    `Factura electrónica ${invoice.numero} · ${biz?.name || 'ReservasEC'}`,
     `<div style="font-family:Arial,sans-serif;font-size:14px;color:#333">
       <p>Hola <strong>${escapeHtml(invoice.buyer_name)}</strong>,</p>
       <p>Adjuntamos tu factura electrónica <strong>${escapeHtml(invoice.numero)}</strong> de <strong>${escapeHtml(biz?.name || '')}</strong> por <strong>$${Number(invoice.total).toFixed(2)}</strong>.</p>

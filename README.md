@@ -1,4 +1,4 @@
-# AgendaEC (ReservasEC) — Plataforma SaaS de reservas para negocios
+# ReservasEC (ReservasEC) — Plataforma SaaS de reservas para negocios
 
 Plataforma **multi-tenant** para negocios basados en citas (barberías, spas, clínicas, consultorios…):
 
@@ -49,7 +49,7 @@ El ambiente **Simulación** (`mock`) permite probar todo el flujo sin cobros rea
 - **Automático**: si se activa, al marcar una cita como *atendida* se emite la factura. La tarea diaria reintenta las facturas pendientes de autorización.
 - **Comprador**: usa los datos de facturación del cliente (en *Mis Reservas*) o factura a *consumidor final*, hasta $50.
 - **RIDE (PDF)** y XML descargables. El XML autorizado se envía por correo al comprador.
-- **Declaraciones**: el SRI **no tiene una API pública para presentar el formulario 104**. AgendaEC calcula el IVA del periodo con las facturas autorizadas (casilleros 401/411/421 y 403/413), según el régimen: general mensual, RIMPE emprendedor semestral. Calcula el vencimiento con el 9.º dígito del RUC y envía recordatorios por correo. El dueño presenta la declaración en *SRI en línea* y la marca como presentada.
+- **Declaraciones**: el SRI **no tiene una API pública para presentar el formulario 104**. ReservasEC calcula el IVA del periodo con las facturas autorizadas (casilleros 401/411/421 y 403/413), según el régimen: general mensual, RIMPE emprendedor semestral. Calcula el vencimiento con el 9.º dígito del RUC y envía recordatorios por correo. El dueño presenta la declaración en *SRI en línea* y la marca como presentada.
 - Tarea diaria: en Node se ejecuta dentro del servidor cada 12 horas. En Vercel usa `vercel.json › crons` → `/api/cron/tax` y requiere `CRON_SECRET`.
 
 Para probar con el SRI, configura en el panel **Facturación SRI** el RUC real, la razón social, la dirección y la firma `.p12`, con el ambiente en **Pruebas**. Cuando el SRI autorice las facturas de prueba, cambia a **Producción**.

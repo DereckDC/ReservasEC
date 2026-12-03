@@ -13,7 +13,7 @@ const STATUS_OPTIONS: { value: Lead['status']; label: string }[] = [
 const whatsappUrl = (phone: string) => {
   const digits = phone.replace(/\D/g, '');
   const intl = digits.startsWith('0') ? `593${digits.slice(1)}` : digits;
-  return `https://wa.me/${intl}?text=${encodeURIComponent('Hola, te escribimos de AgendaEC por tu solicitud de demostración.')}`;
+  return `https://wa.me/${intl}?text=${encodeURIComponent('Hola, te escribimos de ReservasEC por tu solicitud de demostración.')}`;
 };
 
 /** Bandeja de interesados que llegan desde la landing /negocios (solo súper admin). */

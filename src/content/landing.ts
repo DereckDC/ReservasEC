@@ -89,9 +89,9 @@ export const FAQS = [
   { q: '¿Puedo manejar varias sucursales?', a: 'Sí. Cada sucursal tiene su dirección, sus servicios y precios, sus profesionales con horarios propios y su propio establecimiento para la facturación del SRI. El plan Profesional incluye 2 sucursales y Premium hasta 5.' },
   { q: '¿Y si necesito más profesionales?', a: `En los planes Esencial y Profesional puedes sumar profesionales adicionales por $${PROFESSIONAL_ADDON_PRICE} al mes cada uno, sin cambiar de plan. En Premium los profesionales son ilimitados.` },
   { q: '¿Necesito saber de tecnología?', a: 'No. Creas tu negocio en minutos, agregas tus servicios y profesionales, y compartes tu enlace por WhatsApp o Instagram.' },
-  { q: '¿Cómo recibo los pagos?', a: 'Conectas tu cuenta de PayPhone Business. Los pagos con tarjeta o con la app PayPhone llegan directamente a tu cuenta; AgendaEC nunca retiene tu dinero.' },
+  { q: '¿Cómo recibo los pagos?', a: 'Conectas tu cuenta de PayPhone Business. Los pagos con tarjeta o con la app PayPhone llegan directamente a tu cuenta; ReservasEC nunca retiene tu dinero.' },
   { q: '¿Qué pasa si un cliente no paga el abono?', a: 'El horario queda apartado unos minutos. Si no se completa el pago, se libera automáticamente para otro cliente.' },
-  { q: '¿Puedo emitir facturas electrónicas del SRI?', a: 'Sí. Cargas tu firma electrónica y AgendaEC emite y envía al SRI la factura de cada cita atendida. Además calcula tu declaración de IVA y te recuerda la fecha de vencimiento.' },
+  { q: '¿Puedo emitir facturas electrónicas del SRI?', a: 'Sí. Cargas tu firma electrónica y ReservasEC emite y envía al SRI la factura de cada cita atendida. Además calcula tu declaración de IVA y te recuerda la fecha de vencimiento.' },
   { q: '¿Puedo seguir agendando citas por teléfono?', a: 'Sí. Desde tu panel registras citas manuales y el sistema igual evita que se crucen con las reservas online.' },
   { q: '¿Mis clientes pueden cancelar?', a: 'Sí, dentro del plazo que tú definas (por ejemplo, hasta 12 horas antes). Después de ese plazo deben contactarte. Antes de pagar y al cancelar se les informa que el pago o abono no se devuelve; si tú decides devolverlo, lo haces desde tu panel.' },
   { q: '¿Puedo cobrar solo un abono?', a: 'Sí. Por cada servicio eliges si se cobra el total, un abono (por ejemplo 50 %) o nada en línea. Con abono, tu agenda muestra el saldo pendiente y lo marcas como pagado cuando el cliente paga en el local; el cliente también puede pagar el saldo en línea desde su perfil.' },
@@ -99,13 +99,13 @@ export const FAQS = [
 ];
 
 export const LANDING_SEO = {
-  title: 'Software de reservas online y agenda para negocios en Ecuador | AgendaEC',
+  title: 'Software de reservas online y agenda para negocios en Ecuador | ReservasEC',
   description:
     'Agenda online 24/7 para tu negocio y sus sucursales en Ecuador: reservas sin choques, cobros con PayPhone, facturación SRI y métricas. Prueba 15 días gratis.',
 };
 
 export const HOME_SEO = {
-  title: 'AgendaEC · Reserva citas online en barberías, spas y consultorios de Ecuador',
+  title: 'ReservasEC · Reserva citas online en barberías, spas y consultorios de Ecuador',
   description:
     'Reserva tu cita online en barberías, spas, clínicas y consultorios de Ecuador: horarios en tiempo real, pago seguro y confirmación inmediata.',
 };

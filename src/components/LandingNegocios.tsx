@@ -529,10 +529,10 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
         <motion.div {...fadeUp} className="space-y-5">
           <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">¿Prefieres que te ayudemos a configurarlo?</h2>
           <p className="text-[#e2e8f0]/70 leading-relaxed">
-            Déjanos tus datos y un asesor te muestra AgendaEC con tu propio negocio, sin compromiso.
+            Déjanos tus datos y un asesor te muestra ReservasEC con tu propio negocio, sin compromiso.
           </p>
           <a
-            href={`https://wa.me/${WHATSAPP_SALES}?text=${encodeURIComponent('Hola, tengo un negocio y quiero conocer AgendaEC')}`}
+            href={`https://wa.me/${WHATSAPP_SALES}?text=${encodeURIComponent('Hola, tengo un negocio y quiero conocer ReservasEC')}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20ba56] text-white font-bold text-sm px-5 py-3 rounded-xl"

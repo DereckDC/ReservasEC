@@ -1,4 +1,4 @@
-# Guía de pruebas – AgendaEC multisucursal
+# Guía de pruebas – ReservasEC multisucursal
 
 Todas las pruebas se hacen en **https://reservas-ec.vercel.app** cuando esté publicado el código nuevo.
 Usa una ventana de incógnito distinta (o un navegador distinto) para cada cuenta, así puedes tener dos sesiones abiertas a la vez.
@@ -39,7 +39,7 @@ Después: *Deployments* → último deploy → *Redeploy* (las variables solo se
 1. En la aplicación de PayPhone Developer cambia:
    - **Dominio web:** `https://reservas-ec.vercel.app`
    - **Url de respuesta:** `https://reservas-ec.vercel.app/pago/respuesta`
-2. AgendaEC solo necesita el **Token** (pestaña *Credenciales*). El **Store ID** es opcional: déjalo vacío si tu PayPhone no lo muestra. Los campos *Id Cliente*, *Clave secreta* y *Contraseña de codificación* no se usan.
+2. ReservasEC solo necesita el **Token** (pestaña *Credenciales*). El **Store ID** es opcional: déjalo vacío si tu PayPhone no lo muestra. Los campos *Id Cliente*, *Clave secreta* y *Contraseña de codificación* no se usan.
 3. No envíes esos valores por chat: los pegas tú en el panel (paso 3.1).
 
 ### 0.3 SRI (opcional, para probar facturación)

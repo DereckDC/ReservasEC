@@ -55,11 +55,11 @@ export async function downloadTicket(apt: Appointment) {
   doc.setFillColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
   doc.rect(15, 15, 180, 1.5, 'F');
 
-  // Título AgendaEC
+  // Título ReservasEC
   doc.setTextColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
   doc.setFont('Helvetica', 'bold');
   doc.setFontSize(20);
-  doc.text('AgendaEC', 22, 27);
+  doc.text('ReservasEC', 22, 27);
 
   // Subtítulo
   doc.setTextColor(255, 255, 255);
@@ -123,8 +123,8 @@ export async function downloadTicket(apt: Appointment) {
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
-  doc.text('AgendaEC Partner Network', 20, y + 16);
-  doc.text('AgendaEC Platform proxy', 20, y + 21);
+  doc.text('ReservasEC Partner Network', 20, y + 16);
+  doc.text('ReservasEC Platform proxy', 20, y + 21);
 
   // Receptor
   doc.setFillColor(COLOR_LIGHT_BG[0], COLOR_LIGHT_BG[1], COLOR_LIGHT_BG[2]);
@@ -262,7 +262,7 @@ export async function downloadTicket(apt: Appointment) {
   doc.setFont('Helvetica', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
-  doc.text('¡Gracias por confiar en los centros de la red AgendaEC!', 105, y, { align: 'center' });
+  doc.text('¡Gracias por confiar en los centros de la red ReservasEC!', 105, y, { align: 'center' });
 
   // Línea decorativa final de pie de página
   doc.setFillColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);

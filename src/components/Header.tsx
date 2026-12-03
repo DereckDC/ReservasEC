@@ -59,8 +59,8 @@ export default function Header({
       setAuthMode(mode);
       setShowAuthModal(true);
     };
-    window.addEventListener('agendaec:open-auth', openAuth);
-    return () => window.removeEventListener('agendaec:open-auth', openAuth);
+    window.addEventListener('reservasec:open-auth', openAuth);
+    return () => window.removeEventListener('reservasec:open-auth', openAuth);
   }, []);
 
   useEffect(() => {
@@ -245,7 +245,7 @@ export default function Header({
                 <Calendar className="w-4 sm:w-5 h-4 sm:h-5" />
               </div>
               <div className="min-w-0">
-                <span className="font-display italic font-bold text-base sm:text-xl tracking-tight text-[#c5a059] block">AgendaEC</span>
+                <span className="font-display italic font-bold text-base sm:text-xl tracking-tight text-[#c5a059] block">ReservasEC</span>
               </div>
             </div>
           </div>
@@ -322,7 +322,7 @@ export default function Header({
                       <Calendar className="w-4.5 h-4.5" />
                     </div>
                     <div>
-                      <span className="font-display italic font-bold text-lg text-[#c5a059] block">AgendaEC</span>
+                      <span className="font-display italic font-bold text-lg text-[#c5a059] block">ReservasEC</span>
                       <span className="block text-[8px] font-mono font-bold tracking-widest text-[#c5a059]/60 uppercase">Navegación</span>
                     </div>
                   </div>
@@ -384,7 +384,7 @@ export default function Header({
                       }`}
                     >
                       <Store className="w-4 h-4 shrink-0 text-[#c5a059]" />
-                      <span>AgendaEC para Negocios</span>
+                      <span>ReservasEC para Negocios</span>
                     </button>
 
                     {currentUser && (
@@ -585,7 +585,7 @@ export default function Header({
                     <span>Cerrar Sesión</span>
                   </button>
                 ) : (
-                  <span className="text-[10px] font-mono text-[#e2e8f0]/30 block">AgendaEC Sincronizada</span>
+                  <span className="text-[10px] font-mono text-[#e2e8f0]/30 block">ReservasEC Sincronizada</span>
                 )}
               </div>
             </motion.div>

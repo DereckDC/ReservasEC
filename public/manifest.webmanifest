@@ -1,6 +1,6 @@
 {
-  "name": "AgendaEC · Reservas online",
-  "short_name": "AgendaEC",
+  "name": "ReservasEC · Reservas online",
+  "short_name": "ReservasEC",
   "description": "Reserva citas online en barberías, spas, clínicas y consultorios de Ecuador.",
   "lang": "es-EC",
   "start_url": "/",

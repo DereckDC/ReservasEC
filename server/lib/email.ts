@@ -47,7 +47,7 @@ export async function sendMail(
     console.log(`[correo:log] Para: ${recipients.join(', ')} | Asunto: ${subject}${attachments.length ? ` | Adjuntos: ${attachments.map((a) => a.filename).join(', ')}` : ''}`);
     return 'log';
   }
-  await tx.sendMail({ from: `"AgendaEC" <${env.smtp.user}>`, to: recipients.join(', '), subject, html, attachments });
+  await tx.sendMail({ from: `"ReservasEC" <${env.smtp.user}>`, to: recipients.join(', '), subject, html, attachments });
   return 'smtp';
 }
 
@@ -55,12 +55,12 @@ function layout(title: string, body: string): string {
   return `
   <div style="font-family:Arial,sans-serif;line-height:1.6;color:#333;max-width:600px;margin:0 auto;border:1px solid #eee;border-radius:12px;overflow:hidden">
     <div style="background:#0f1115;border-bottom:3px solid #c5a059;padding:24px;text-align:center">
-      <h2 style="margin:0;font-size:22px;color:#c5a059;font-style:italic">AgendaEC</h2>
+      <h2 style="margin:0;font-size:22px;color:#c5a059;font-style:italic">ReservasEC</h2>
       <p style="margin:4px 0 0;font-size:13px;color:#cbd5e1">${escapeHtml(title)}</p>
     </div>
     <div style="padding:28px;background:#fff">${body}
       <p style="font-size:12px;color:#a0aec0;margin-top:32px;border-top:1px solid #edf2f7;padding-top:14px;text-align:center">
-        Correo automático de AgendaEC. Por favor no responder.
+        Correo automático de ReservasEC. Por favor no responder.
       </p>
     </div>
   </div>`;
@@ -125,11 +125,11 @@ export function appointmentEmail(data: AppointmentEmailData, event: 'created' | 
 
 export function welcomeEmail(name: string, email: string) {
   return {
-    subject: '¡Bienvenido a AgendaEC!',
+    subject: '¡Bienvenido a ReservasEC!',
     html: layout(
       'Tu cuenta está lista',
       `<p style="font-size:15px;margin-top:0">Hola <strong>${escapeHtml(name)}</strong>,</p>
-       <p style="font-size:14px;color:#4a5568">Tu cuenta <strong>${escapeHtml(email)}</strong> ya puede reservar citas en los negocios de AgendaEC. Te avisaremos por este medio ante cada confirmación o cambio.</p>`,
+       <p style="font-size:14px;color:#4a5568">Tu cuenta <strong>${escapeHtml(email)}</strong> ya puede reservar citas en los negocios de ReservasEC. Te avisaremos por este medio ante cada confirmación o cambio.</p>`,
     ),
   };
 }
