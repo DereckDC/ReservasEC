@@ -3,31 +3,8 @@
 -- Compatible con Supabase PostgreSQL, políticas RLS y normas TOP 10 OWASP
 -- =====================================================================
 
--- 0. LIMPIEZA DE TRIGGERS, FUNCIONES Y TABLAS EXISTENTES PARA EVITAR ERRORES DE RELACIÓN
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-DROP FUNCTION IF EXISTS public.handle_new_user() CASCADE;
-
-DROP TRIGGER IF EXISTS trigger_before_delete_service ON public.services;
-DROP FUNCTION IF EXISTS public.handle_before_delete_service() CASCADE;
-
-DROP TRIGGER IF EXISTS trigger_before_delete_professional ON public.professionals;
-DROP FUNCTION IF EXISTS public.handle_before_delete_professional() CASCADE;
-
-DROP TRIGGER IF EXISTS trigger_check_profile_update ON public.profiles;
-DROP FUNCTION IF EXISTS public.check_profile_update_privileges() CASCADE;
-
-DROP FUNCTION IF EXISTS public.is_superadmin(UUID) CASCADE;
-DROP FUNCTION IF EXISTS public.is_business_admin(UUID, UUID) CASCADE;
-DROP FUNCTION IF EXISTS public.is_business_staff(UUID, UUID) CASCADE;
-
-DROP TABLE IF EXISTS public.client_histories CASCADE;
-DROP TABLE IF EXISTS public.reviews CASCADE;
-DROP TABLE IF EXISTS public.appointments CASCADE;
-DROP TABLE IF EXISTS public.professionals CASCADE;
-DROP TABLE IF EXISTS public.services CASCADE;
-DROP TABLE IF EXISTS public.profiles CASCADE;
-DROP TABLE IF EXISTS public.categories CASCADE;
-DROP TABLE IF EXISTS public.businesses CASCADE;
+-- NOTA: este archivo representa el esquema original (v1). Ya NO elimina tablas.
+-- En un proyecto existente que ya tiene estas tablas, NO lo ejecutes: empieza desde la migración 0002.
 
 -- Habilitar extensiones necesarias
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -37,7 +14,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- =====================================================================
 
 -- 1.1 TABLA: NEGOCIOS (BUSINESSES)
-CREATE TABLE public.businesses (
+CREATE TABLE IF NOT EXISTS public.businesses (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(255) NOT NULL,
     slug VARCHAR(255) UNIQUE NOT NULL,
@@ -55,7 +32,7 @@ CREATE TABLE public.businesses (
 );
 
 -- 1.2 TABLA: CATEGORÍAS (CATEGORIES)
-CREATE TABLE public.categories (
+CREATE TABLE IF NOT EXISTS public.categories (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(100) UNIQUE NOT NULL,
     description TEXT,
@@ -63,7 +40,7 @@ CREATE TABLE public.categories (
 );
 
 -- 1.3 TABLA: PERFILES DE USUARIOS (PROFILES)
-CREATE TABLE public.profiles (
+CREATE TABLE IF NOT EXISTS public.profiles (
     id UUID PRIMARY KEY, -- ID proveniente de auth.users
     email VARCHAR(255) NOT NULL,
     full_name VARCHAR(255) NOT NULL,
@@ -74,7 +51,7 @@ CREATE TABLE public.profiles (
 );
 
 -- 1.4 TABLA: SERVICIOS (SERVICES)
-CREATE TABLE public.services (
+CREATE TABLE IF NOT EXISTS public.services (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     business_id UUID REFERENCES public.businesses(id) ON DELETE CASCADE NOT NULL,
     category_id UUID REFERENCES public.categories(id) ON DELETE SET NULL,
@@ -88,7 +65,7 @@ CREATE TABLE public.services (
 );
 
 -- 1.5 TABLA: PROFESIONALES (PROFESSIONALS)
-CREATE TABLE public.professionals (
+CREATE TABLE IF NOT EXISTS public.professionals (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     business_id UUID REFERENCES public.businesses(id) ON DELETE CASCADE NOT NULL,
     name VARCHAR(255) NOT NULL,
@@ -104,7 +81,7 @@ CREATE TABLE public.professionals (
 );
 
 -- 1.6 TABLA: CITAS (APPOINTMENTS)
-CREATE TABLE public.appointments (
+CREATE TABLE IF NOT EXISTS public.appointments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     business_id UUID REFERENCES public.businesses(id) ON DELETE CASCADE NOT NULL,
     client_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
@@ -119,7 +96,7 @@ CREATE TABLE public.appointments (
 );
 
 -- 1.7 TABLA: RESEÑAS (REVIEWS)
-CREATE TABLE public.reviews (
+CREATE TABLE IF NOT EXISTS public.reviews (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     business_id UUID REFERENCES public.businesses(id) ON DELETE CASCADE NOT NULL,
     client_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
@@ -131,7 +108,7 @@ CREATE TABLE public.reviews (
 );
 
 -- 1.8 TABLA: HISTORIAL CLÍNICO / FICHA DEL CLIENTE (CLIENT_HISTORIES)
-CREATE TABLE public.client_histories (
+CREATE TABLE IF NOT EXISTS public.client_histories (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     business_id UUID REFERENCES public.businesses(id) ON DELETE CASCADE NOT NULL,
     client_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,

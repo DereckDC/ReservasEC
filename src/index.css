@@ -1,10 +1,16 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=JetBrains+Mono:wght@400;500;600&display=swap');
+/* Las fuentes se cargan desde index.html con preconnect (más rápido que @import). */
 @import "tailwindcss";
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Playfair Display", Georgia, serif;
   --font-mono: "JetBrains Mono", monospace;
+}
+
+/* Escala general de la interfaz: Tailwind usa rem, así que 90% reduce
+   textos, espaciados y anchos de forma proporcional (16px → 14.4px). */
+html {
+  font-size: 90%;
 }
 
 body {

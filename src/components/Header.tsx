@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, User, LogOut, Shield, Briefcase, ChevronDown, Check, Sparkles, Menu, X, Building, TrendingUp, ClipboardList, Settings, Users, FolderTree, Eye, EyeOff } from 'lucide-react';
-import { Profile, UserRole, Business } from '../types';
+import { Calendar, User, LogOut, Shield, Briefcase, Menu, X, Building, TrendingUp, ClipboardList, Settings, Users, FolderTree, Eye, EyeOff, CreditCard, Clock, Store, Inbox, Landmark } from 'lucide-react';
+import { Profile, Business } from '../types';
+import type { AdminTab, SuperadminTab } from '../App';
 import { motion, AnimatePresence } from 'motion/react';
-import { db, isSupabaseConfigured, supabase } from '../lib/db';
+import { apiFetch, db, formatErrorMessage, isSupabaseConfigured, supabase } from '../lib/db';
 
 interface HeaderProps {
   currentUser: Profile | null;
@@ -13,10 +14,10 @@ interface HeaderProps {
   currentView: string;
   showSidebar: boolean;
   setShowSidebar: (show: boolean) => void;
-  adminTab: 'analytics' | 'appointments' | 'services' | 'professionals' | 'info';
-  setAdminTab: (tab: 'analytics' | 'appointments' | 'services' | 'professionals' | 'info') => void;
-  superadminTab: 'dashboard' | 'users' | 'categories' | 'businesses';
-  setSuperadminTab: (tab: 'dashboard' | 'users' | 'categories' | 'businesses') => void;
+  adminTab: AdminTab;
+  setAdminTab: (tab: AdminTab) => void;
+  superadminTab: SuperadminTab;
+  setSuperadminTab: (tab: SuperadminTab) => void;
 }
 
 export default function Header({ 
@@ -49,6 +50,17 @@ export default function Header({
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Permite abrir el modal de acceso desde cualquier vista (landing, reservas, pagos)
+  useEffect(() => {
+    const openAuth = (event: Event) => {
+      const mode = (event as CustomEvent).detail?.mode === 'signup' ? 'signup' : 'login';
+      setAuthMode(mode);
+      setShowAuthModal(true);
+    };
+    window.addEventListener('agendaec:open-auth', openAuth);
+    return () => window.removeEventListener('agendaec:open-auth', openAuth);
   }, []);
 
   useEffect(() => {
@@ -148,86 +160,38 @@ export default function Header({
             setCurrentUser(finalProfile);
             authSuccess = true;
 
-            try {
-              fetch('/api/notify-welcome', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: emailInput, full_name: finalProfile.full_name, role: finalProfile.role })
-              }).catch(() => {});
-            } catch (errWelcome) {
-              // ignore
+            // Si Supabase exige confirmar el correo, no hay sesión aún: avisar en lugar de "entrar"
+            if (!authData.session) {
+              setCurrentUser(null);
+              setAuthMode('login');
+              setAuthError('Te enviamos un correo de confirmación. Confírmalo y luego inicia sesión.');
+              return;
             }
+
+            apiFetch('/api/notify/welcome', { body: {} }).catch(() => undefined);
           }
         }
       } catch (err: any) {
-        console.warn('Supabase Auth error o servidor no disponible:', err);
+        console.warn('Error de autenticación:', err);
         const errStr = (err.message || String(err)).toLowerCase();
-        const isNetworkError = errStr.includes('failed to fetch') || 
-                               errStr.includes('fetch failed') || 
-                               errStr.includes('networkerror') ||
-                               errStr.includes('could not resolve host');
-
-        // Si es un error de credenciales legítimo de Supabase (no de red), mostrar mensaje
-        if (!isNetworkError) {
-          let displayError = err.message || 'Error al autenticar';
-          if (errStr.includes('already registered') || errStr.includes('already exists')) {
-            displayError = 'El correo electrónico ingresado ya se encuentra registrado. Por favor, intenta iniciar sesión.';
-          } else if (errStr.includes('invalid login credentials')) {
-            displayError = 'Credenciales de acceso incorrectas. Por favor, verifica tu correo y contraseña.';
-          } else if (errStr.includes('signup is disabled')) {
-            displayError = 'El registro de nuevos usuarios está temporalmente deshabilitado.';
-          } else if (errStr.includes('email not confirmed')) {
-            displayError = 'Por favor, confirma tu correo electrónico antes de iniciar sesión.';
-          }
-          setAuthError(displayError);
-          return;
+        let displayError = formatErrorMessage(err) || 'Error al autenticar';
+        if (errStr.includes('already registered') || errStr.includes('already exists')) {
+          displayError = 'El correo electrónico ingresado ya se encuentra registrado. Por favor, intenta iniciar sesión.';
+        } else if (errStr.includes('invalid login credentials')) {
+          displayError = 'Credenciales de acceso incorrectas. Por favor, verifica tu correo y contraseña.';
+        } else if (errStr.includes('signup is disabled')) {
+          displayError = 'El registro de nuevos usuarios está temporalmente deshabilitado.';
+        } else if (errStr.includes('email not confirmed')) {
+          displayError = 'Por favor, confirma tu correo electrónico antes de iniciar sesión.';
+        } else if (errStr.includes('password should be')) {
+          displayError = 'La contraseña debe tener al menos 6 caracteres.';
         }
-      }
-    }
-
-    // 2. Fallback local transparente si la base de datos remota está offline o inaccesible
-    if (!authSuccess) {
-      try {
-        const localProfiles = await db.getProfiles();
-        const existing = localProfiles.find(p => p.email.toLowerCase() === emailInput.toLowerCase());
-
-        if (existing) {
-          setCurrentUser(existing);
-          authSuccess = true;
-        } else {
-          // Determinar rol por defecto según correo para entornos de demostración y uso
-          const emailLower = emailInput.toLowerCase();
-          let assignedRole: UserRole = 'client';
-          let assignedBiz: string | undefined = undefined;
-
-          if (emailLower.includes('superadmin') || emailLower === 'roomia.admincontact@gmail.com') {
-            assignedRole = 'superadmin';
-          } else if (emailLower.includes('admin@') || emailLower.startsWith('admin')) {
-            assignedRole = 'admin';
-            const allBiz = await db.getBusinesses();
-            if (allBiz.length > 0) {
-              assignedBiz = allBiz[0].id;
-            }
-          }
-
-          const newLocalUser: Profile = {
-            id: 'u-' + Date.now(),
-            email: emailInput,
-            full_name: nameInput || emailInput.split('@')[0],
-            role: assignedRole,
-            business_id: assignedBiz,
-            created_at: new Date().toISOString()
-          };
-
-          const saved = await db.createProfile(newLocalUser);
-          setCurrentUser(saved);
-          authSuccess = true;
-        }
-      } catch (fallbackErr) {
-        console.error('Error en autenticación local fallback:', fallbackErr);
-        setAuthError('No se pudo completar el acceso. Inténtalo nuevamente.');
+        setAuthError(displayError);
         return;
       }
+    } else {
+      setAuthError('El servicio de autenticación no está configurado.');
+      return;
     }
 
     if (authSuccess) {
@@ -288,6 +252,16 @@ export default function Header({
 
           {/* Indicador de Usuario o Botón Ingresar (Derecha del Header) */}
           <div className="flex items-center gap-3">
+            {currentView !== 'landing' && (
+              <button
+                onClick={() => onNavigate('landing')}
+                className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-[#e2e8f0]/70 hover:text-[#c5a059] transition-colors cursor-pointer"
+                id="header-business-link"
+              >
+                <Store className="w-3.5 h-3.5" />
+                <span>¿Tienes un negocio?</span>
+              </button>
+            )}
             {currentUser ? (
               <button 
                 onClick={() => setShowSidebar(true)}
@@ -401,7 +375,19 @@ export default function Header({
                       <span>Catálogo de Empresas</span>
                     </button>
 
-                    {currentUser && currentUser.role === 'client' && (
+                    <button
+                      onClick={() => { onNavigate('landing'); setShowSidebar(false); }}
+                      className={`w-full flex items-center gap-3 px-4 py-2.5 sm:py-3 rounded-lg text-xs font-bold transition-all cursor-pointer border text-left ${
+                        currentView === 'landing'
+                          ? 'bg-[#c5a059]/10 text-[#c5a059] border-[#c5a059]/30 shadow-sm'
+                          : 'text-[#e2e8f0]/70 hover:text-[#c5a059] hover:bg-white/5 border-transparent'
+                      }`}
+                    >
+                      <Store className="w-4 h-4 shrink-0 text-[#c5a059]" />
+                      <span>AgendaEC para Negocios</span>
+                    </button>
+
+                    {currentUser && (
                       <button
                         onClick={() => { onNavigate('my-appointments'); setShowSidebar(false); }}
                         className={`w-full flex items-center gap-3 px-4 py-2.5 sm:py-3 rounded-lg text-xs font-bold transition-all cursor-pointer border text-left ${
@@ -487,6 +473,25 @@ export default function Header({
                             <Settings className="w-4 h-4 shrink-0 text-[#c5a059]" />
                             <span>Perfil & Certificados</span>
                           </button>
+
+                          {([
+                            { tab: 'schedule', label: 'Agenda & Equipo', Icon: Clock },
+                            { tab: 'payments', label: 'Pagos PayPhone', Icon: CreditCard },
+                            { tab: 'billing', label: 'Facturación SRI', Icon: Landmark },
+                          ] as const).map(({ tab, label, Icon }) => (
+                            <button
+                              key={tab}
+                              onClick={() => { onNavigate('admin'); setAdminTab(tab); setShowSidebar(false); }}
+                              className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border text-left ${
+                                currentView === 'admin' && adminTab === tab
+                                  ? 'bg-[#c5a059]/10 text-[#c5a059] border-[#c5a059]/30 shadow-sm'
+                                  : 'text-[#e2e8f0]/70 hover:text-[#c5a059] hover:bg-white/5 border-transparent'
+                              }`}
+                            >
+                              <Icon className="w-4 h-4 shrink-0 text-[#c5a059]" />
+                              <span>{label}</span>
+                            </button>
+                          ))}
                         </>
                       )}
                     </div>
@@ -546,6 +551,18 @@ export default function Header({
                       >
                         <Building className="w-4 h-4 shrink-0 text-[#c5a059]" />
                         <span>Alta de Negocios</span>
+                      </button>
+
+                      <button
+                        onClick={() => { onNavigate('superadmin'); setSuperadminTab('leads'); setShowSidebar(false); }}
+                        className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border text-left ${
+                          currentView === 'superadmin' && superadminTab === 'leads'
+                            ? 'bg-[#c5a059]/10 text-[#c5a059] border-[#c5a059]/30 shadow-sm'
+                            : 'text-[#e2e8f0]/70 hover:text-[#c5a059] hover:bg-white/5 border-transparent'
+                        }`}
+                      >
+                        <Inbox className="w-4 h-4 shrink-0 text-[#c5a059]" />
+                        <span>Leads de Negocios</span>
                       </button>
                     </div>
                   )}

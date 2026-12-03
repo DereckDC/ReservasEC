@@ -6,6 +6,7 @@ import {
 import { db } from '../lib/db';
 import { Business, Service, Professional, Profile } from '../types';
 import BookingCalendar from './BookingCalendar';
+import { useSeo } from '../lib/seo';
 import ReviewList from './ReviewList';
 
 interface BusinessDetailProps {
@@ -37,6 +38,17 @@ export default function BusinessDetail({
 }: BusinessDetailProps) {
   const [business, setBusiness] = useState<Business | null>(null);
   const [services, setServices] = useState<Service[]>([]);
+
+  // SEO al navegar dentro de la SPA (la primera carga ya trae la meta desde el servidor)
+  useSeo({
+    title: business ? `${business.name} · Reserva tu cita online | AgendaEC` : 'AgendaEC',
+    description: business
+      ? `${(business.description || business.category).slice(0, 120)} Reserva online en ${business.address}.`.slice(0, 160)
+      : undefined,
+    path: `/${slug}`,
+    image: business?.cover_url,
+    skip: !business,
+  });
   const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [showCertModal, setShowCertModal] = useState<boolean>(false);
@@ -468,7 +480,7 @@ export default function BusinessDetail({
                                       : 'border-slate-600 hover:border-slate-400'
                                   }`}
                                 >
-                                  <img src={url} alt="" className="w-full h-full object-cover" />
+                                  <img src={url} alt={`${srv.name} – foto`} loading="lazy" className="w-full h-full object-cover" />
                                 </button>
                               );
                             })}

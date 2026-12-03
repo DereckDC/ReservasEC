@@ -1,18 +1,45 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import Header from './components/Header';
 import Catalog from './components/Catalog';
 import BusinessDetail from './components/BusinessDetail';
-import AdminPanel from './components/AdminPanel';
-import SuperAdminPanel from './components/SuperAdminPanel';
-import ClientAppointments from './components/ClientAppointments';
 import { db, isSupabaseConfigured, supabase } from './lib/db';
+import { useSeo } from './lib/seo';
+import { HOME_SEO, LANDING_SEO } from './content/landing';
 import { Profile, Business } from './types';
+
+// Carga diferida: los paneles privados (gráficos, PDF, facturación) no pesan en el portal público
+const AdminPanel = lazy(() => import('./components/AdminPanel'));
+const SuperAdminPanel = lazy(() => import('./components/SuperAdminPanel'));
+const ClientAppointments = lazy(() => import('./components/ClientAppointments'));
+const LandingNegocios = lazy(() => import('./components/LandingNegocios'));
+const PaymentResult = lazy(() => import('./components/PaymentResult'));
+const MockCheckout = lazy(() => import('./components/MockCheckout'));
+
+const ViewFallback = () => (
+  <div className="max-w-7xl mx-auto px-4 py-24 text-center">
+    <span className="font-mono text-xs text-slate-400">Cargando…</span>
+  </div>
+);
+
+export type AdminTab = 'analytics' | 'appointments' | 'services' | 'professionals' | 'info' | 'schedule' | 'payments' | 'billing';
+export type SuperadminTab = 'dashboard' | 'users' | 'categories' | 'businesses' | 'leads';
+
+// Rutas con significado propio (no pueden ser slugs de negocio)
+const STATIC_ROUTES: Record<string, string> = {
+  negocios: 'landing',
+  'para-negocios': 'landing',
+  'pago/resultado': 'payment-result',
+  'pago/simulado': 'payment-mock',
+};
 import { AlertCircle, ShieldAlert, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<Profile | null>(null);
-  const [currentView, setCurrentView] = useState<string>('catalog');
+  // Las vistas estáticas (landing, pagos) se resuelven de inmediato, sin esperar datos
+  const [currentView, setCurrentView] = useState<string>(
+    () => STATIC_ROUTES[window.location.pathname.replace(/^\/|\/$/g, '')] || 'catalog'
+  );
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [superadminSelectedBusinessId, setSuperadminSelectedBusinessId] = useState<string>('');
@@ -21,8 +48,8 @@ export default function App() {
 
   // Estados de Navegación del Sidebar y Tablas Internas
   const [showSidebar, setShowSidebar] = useState<boolean>(false);
-  const [adminTab, setAdminTab] = useState<'analytics' | 'appointments' | 'services' | 'professionals' | 'info'>('analytics');
-  const [superadminTab, setSuperadminTab] = useState<'dashboard' | 'users' | 'categories' | 'businesses'>('dashboard');
+  const [adminTab, setAdminTab] = useState<AdminTab>('analytics');
+  const [superadminTab, setSuperadminTab] = useState<SuperadminTab>('dashboard');
   const [isMobile, setIsMobile] = useState<boolean>(false);
 
   useEffect(() => {
@@ -48,10 +75,15 @@ export default function App() {
       return;
     }
 
+    if (STATIC_ROUTES[path]) {
+      setCurrentView(STATIC_ROUTES[path]);
+      return;
+    }
+
     const activeUser = userOverride !== undefined ? userOverride : currentUser;
     
     if (path === 'admin') {
-      if (!activeUser || (activeUser.role !== 'admin' && activeUser.role !== 'superadmin')) {
+      if (!activeUser || (activeUser.role !== 'admin' && activeUser.role !== 'superadmin' && activeUser.role !== 'professional')) {
         alert("Acceso Denegado\nNo cuentas con privilegios de Administrador de Negocio ni Súper Administrador.");
         window.history.replaceState({ view: 'catalog' }, '', '/');
         setCurrentView('catalog');
@@ -89,23 +121,38 @@ export default function App() {
     }
   };
 
+  /** Obtiene el perfil del usuario con sesión activa en Supabase (fuente de verdad, no localStorage). */
+  const fetchSessionProfile = async (): Promise<Profile | null> => {
+    if (!supabase) return null;
+    const { data } = await supabase.auth.getSession();
+    const userId = data.session?.user.id;
+    if (!userId) return null;
+    return db.getProfileById(userId);
+  };
+
+  /** Recarga el perfil (p. ej. después de crear un negocio, el rol cambia a admin). */
+  const refreshCurrentUser = async () => {
+    const profile = await fetchSessionProfile();
+    handleSetCurrentUser(profile);
+    const bizList = await db.getBusinesses();
+    setBusinesses(bizList);
+    return profile;
+  };
+
   // Inicializar cargando negocios para la cabecera / ruteo general
   const loadInitialState = async () => {
     try {
       setLoading(true);
+      const activeUser = await fetchSessionProfile();
+      setCurrentUser(activeUser);
+      if (!activeUser) localStorage.removeItem('sincrocitas_current_user');
+
+      // Con sesión, RLS también devuelve los negocios ocultos que el usuario administra
       const bizList = await db.getBusinesses();
       setBusinesses(bizList);
 
       if (bizList.length > 0) {
         setSuperadminSelectedBusinessId(bizList[0].id);
-      }
-
-      // Recuperar usuario autenticado previo si existe
-      const savedUser = localStorage.getItem('sincrocitas_current_user');
-      let activeUser: Profile | null = null;
-      if (savedUser) {
-        activeUser = JSON.parse(savedUser);
-        setCurrentUser(activeUser);
       }
 
       // Sincronizar ruta inicial con la lista cargada
@@ -120,12 +167,21 @@ export default function App() {
   useEffect(() => {
     loadInitialState();
 
+    // Mantener el estado sincronizado con Supabase Auth (cierre de sesión en otra pestaña, token revocado…)
+    const subscription = supabase?.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        setCurrentUser(null);
+        localStorage.removeItem('sincrocitas_current_user');
+      }
+    });
+
     // Comprobar si la sesión previa expiró por inactividad
     const expired = localStorage.getItem('sincrocitas_session_expired');
     if (expired === 'true') {
       localStorage.removeItem('sincrocitas_session_expired');
       setSessionExpiredModal(true);
     }
+    return () => subscription?.data.subscription.unsubscribe();
   }, []);
 
   // Detector de inactividad para cierre de sesión automático (Orientado a producción real)
@@ -271,6 +327,8 @@ export default function App() {
       newPath = '/superadmin';
     } else if (view === 'my-appointments') {
       newPath = '/my-appointments';
+    } else if (view === 'landing') {
+      newPath = '/negocios';
     } else if (view.startsWith('business:')) {
       const slug = view.split(':')[1];
       newPath = `/${slug}`;
@@ -281,6 +339,31 @@ export default function App() {
     }
   };
 
+  /** Abre el modal de acceso del Header (login o registro). */
+  const openAuthModal = (mode: 'login' | 'signup' = 'login') => {
+    window.dispatchEvent(new CustomEvent('agendaec:open-auth', { detail: { mode } }));
+  };
+
+  /** Navega al panel de negocio sin depender del estado previo (útil tras crear un negocio). */
+  const goToAdminPanel = (tab: AdminTab = 'analytics') => {
+    setAdminTab(tab);
+    setCurrentView('admin');
+    if (window.location.pathname !== '/admin') {
+      window.history.pushState({ view: 'admin' }, '', '/admin');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // SEO en navegaciones internas (la primera carga ya viene del servidor). La página del negocio gestiona la suya.
+  useSeo(
+    currentView === 'catalog'
+      ? { title: HOME_SEO.title, description: HOME_SEO.description, path: '/' }
+      : currentView === 'landing'
+        ? { title: LANDING_SEO.title, description: LANDING_SEO.description, path: '/negocios' }
+        : { title: 'AgendaEC', noindex: true, skip: currentView.startsWith('business:') }
+  );
+
+  const STATIC_VIEWS = ['landing', 'payment-result', 'payment-mock'];
   const sidebarOpenOffsetClass = (showSidebar && !isMobile) ? "sm:pl-[320px]" : "pl-0";
 
   return (
@@ -302,17 +385,40 @@ export default function App() {
 
       {/* Enrutador de Contenido Principal */}
       <main className="flex-grow pb-16">
-        {loading ? (
+        {loading && !STATIC_VIEWS.includes(currentView) ? (
           <div className="max-w-7xl mx-auto px-4 py-24 text-center">
-            <span className="font-mono text-xs text-slate-400">Iniciando motor de sincronización de citas...</span>
+            <span className="font-mono text-xs text-slate-400">Cargando…</span>
           </div>
         ) : (
-          <>
+          <Suspense fallback={<ViewFallback />}>
             {/* VISTA: CATÁLOGO / DIRECTORIO */}
             {currentView === 'catalog' && (
-              <Catalog 
+              <Catalog
                 onSelectBusiness={(slug) => handleNavigate(`business:${slug}`)}
+                onOpenLanding={() => handleNavigate('landing')}
               />
+            )}
+
+            {/* VISTA: LANDING PARA DUEÑOS DE LOCALES */}
+            {currentView === 'landing' && (
+              <LandingNegocios
+                currentUser={currentUser}
+                onRequireAuth={(mode) => openAuthModal(mode)}
+                onGoToCatalog={() => handleNavigate('catalog')}
+                onGoToAdmin={goToAdminPanel}
+                onBusinessCreated={async () => {
+                  await refreshCurrentUser();
+                  goToAdminPanel('info');
+                }}
+              />
+            )}
+
+            {/* VISTAS DE PAGO */}
+            {currentView === 'payment-result' && (
+              <PaymentResult onNavigate={handleNavigate} />
+            )}
+            {currentView === 'payment-mock' && (
+              <MockCheckout currentUser={currentUser} onNavigate={handleNavigate} onRequireAuth={() => openAuthModal('login')} />
             )}
 
             {/* VISTA: DETALLES DE UN NEGOCIO */}
@@ -321,15 +427,7 @@ export default function App() {
                 slug={currentView.split(':')[1]}
                 currentUser={currentUser}
                 onBack={() => handleNavigate('catalog')}
-                onRequireAuth={() => {
-                  // Forzar el click en el botón de login del header abriendo el modal integrado
-                  const loginBtn = document.getElementById('login-trigger-btn');
-                  if (loginBtn) {
-                    loginBtn.click();
-                  } else {
-                    alert('Por favor, inicia sesión o crea una cuenta en la esquina superior derecha para agendar tu cita.');
-                  }
-                }}
+                onRequireAuth={() => openAuthModal('login')}
                 onSuccessBooking={() => handleNavigate('my-appointments')}
               />
             )}
@@ -345,7 +443,7 @@ export default function App() {
             {/* VISTA: PANEL DE ADMINISTRADOR DE NEGOCIO */}
             {currentView === 'admin' && currentUser && (currentUser.role === 'admin' || currentUser.role === 'superadmin' || currentUser.role === 'professional') && (
               <AdminPanel 
-                businessId={currentUser.role === 'superadmin' ? superadminSelectedBusinessId : (currentUser.business_id || 'biz-1')}
+                businessId={currentUser.role === 'superadmin' ? superadminSelectedBusinessId : (currentUser.business_id || '')}
                 currentUser={currentUser}
                 onNavigateBack={() => handleNavigate('catalog')}
                 activeTab={adminTab}
@@ -386,7 +484,7 @@ export default function App() {
                 </button>
               </div>
             )}
-          </>
+          </Suspense>
         )}
       </main>
 

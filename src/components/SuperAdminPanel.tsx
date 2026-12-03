@@ -11,11 +11,13 @@ import {
 import { db } from '../lib/db';
 import { fileToBase64Optimized } from '../lib/imageUtils';
 import { Profile, Category, Business, UserRole, Appointment, Service } from '../types';
+import type { SuperadminTab } from '../App';
+import LeadsPanel from './LeadsPanel';
 
 interface SuperAdminPanelProps {
   onNavigateBack: () => void;
-  activeTab?: 'dashboard' | 'users' | 'categories' | 'businesses';
-  setActiveTab?: (tab: 'dashboard' | 'users' | 'categories' | 'businesses') => void;
+  activeTab?: SuperadminTab;
+  setActiveTab?: (tab: SuperadminTab) => void;
 }
 
 const COLORS = ['#c5a059', '#e2e8f0', '#4a5568', '#f56565', '#4299e1', '#48bb78'];
@@ -25,7 +27,7 @@ export default function SuperAdminPanel({
   activeTab: controlledActiveTab,
   setActiveTab: controlledSetActiveTab
 }: SuperAdminPanelProps) {
-  const [localActiveTab, setLocalActiveTab] = useState<'dashboard' | 'users' | 'categories' | 'businesses'>('dashboard');
+  const [localActiveTab, setLocalActiveTab] = useState<SuperadminTab>('dashboard');
   
   const activeTab = controlledActiveTab !== undefined ? controlledActiveTab : localActiveTab;
   const setActiveTab = controlledSetActiveTab !== undefined ? controlledSetActiveTab : setLocalActiveTab;
@@ -135,13 +137,18 @@ export default function SuperAdminPanel({
     loadAllData();
   }, []);
 
-  // Cambiar rol de usuario
+  // Cambiar rol de usuario (RPC admin_set_user_role: gestiona membresías por negocio)
   const handleChangeRole = async (userId: string, role: UserRole, businessId?: string) => {
+    if ((role === 'admin' || role === 'professional') && !businessId) {
+      alert('Selecciona primero el negocio al que pertenecerá este usuario.');
+      return;
+    }
     try {
       await db.updateProfileRole(userId, role, businessId);
       await loadAllData();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error al actualizar rol de usuario:', err);
+      alert('No se pudo actualizar el rol: ' + (err.message || err));
     }
   };
 
@@ -260,17 +267,15 @@ export default function SuperAdminPanel({
           const pendingCount = filtered.filter(a => a.status === 'pending').length;
           const cancelledCount = filtered.filter(a => a.status === 'cancelled').length;
 
-          // Ingresos estimados (solo citas no canceladas)
+          // Ingresos: precio congelado al reservar, solo citas que generan ingreso (sin valores inventados)
+          const revenueOf = (apt: Appointment) => {
+            if (['cancelled', 'expired', 'no_show'].includes(apt.status)) return 0;
+            const srv = services.find(s => s.id === apt.service_id);
+            return Number(apt.price_at_booking ?? srv?.price ?? 0);
+          };
           let totalEstRevenue = 0;
           filtered.forEach(apt => {
-            if (apt.status !== 'cancelled') {
-              const srv = services.find(s => s.id === apt.service_id);
-              if (srv) {
-                totalEstRevenue += Number(srv.price);
-              } else {
-                totalEstRevenue += 30; // precio promedio estimado fallback
-              }
-            }
+            totalEstRevenue += revenueOf(apt);
           });
 
           const cancelRate = totalCount > 0 ? ((cancelledCount / totalCount) * 100).toFixed(1) : '0';
@@ -285,10 +290,7 @@ export default function SuperAdminPanel({
           filtered.forEach(apt => {
             const biz = businessDataMap[apt.business_id] || { name: apt.business_name || 'Desconocido', count: 0, revenue: 0 };
             biz.count += 1;
-            if (apt.status !== 'cancelled') {
-              const srv = services.find(s => s.id === apt.service_id);
-              biz.revenue += srv ? Number(srv.price) : 30;
-            }
+            biz.revenue += revenueOf(apt);
             businessDataMap[apt.business_id] = biz;
           });
 
@@ -554,7 +556,7 @@ export default function SuperAdminPanel({
                             value={u.role}
                             onChange={(e) => {
                               const newRole = e.target.value as UserRole;
-                              const bizId = (newRole === 'admin' || newRole === 'professional') ? (businesses[0]?.id || undefined) : undefined;
+                              const bizId = (newRole === 'admin' || newRole === 'professional') ? (u.business_id || businesses[0]?.id || undefined) : undefined;
                               handleChangeRole(u.id, newRole, bizId);
                             }}
                             className="text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded p-1.5 focus:ring-1 focus:ring-[#c5a059] focus:outline-none"
@@ -588,6 +590,9 @@ export default function SuperAdminPanel({
             </div>
           </div>
         )}
+
+        {/* TAB: LEADS DE LA LANDING PARA NEGOCIOS */}
+        {activeTab === 'leads' && <LeadsPanel />}
 
         {/* TAB 2: CATEGORÍAS */}
         {activeTab === 'categories' && (

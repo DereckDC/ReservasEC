@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
-import { 
-  Business, Profile, Service, Category, Professional, Appointment, Review, BusinessAnalytics, Certificate, ClientHistoryRecord, UserRole
+import {
+  Business, Profile, Service, Category, Professional, Appointment, Review, ClientHistoryRecord, UserRole,
+  BusinessMember, BusinessMetrics, PlatformMetrics, Payment, PaymentSettings, PaymentSummary, BusinessClosure, Lead,
+  TaxSettings, ElectronicInvoice, InvoiceResult, BuyerData, TaxDeclaration
 } from '../types';
 
 // Obtener las credenciales de Supabase de las variables de entorno
@@ -73,18 +75,72 @@ export const formatErrorMessage = (err: any): string => {
   return msg;
 };
 
-// Helper seguro para enviar notificaciones asíncronas al backend
-const safeNotifyAppointment = async (payload: any) => {
+/** Llama a la API del servidor (/api/*) enviando el JWT del usuario si hay sesión. */
+export async function apiFetch<T = any>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (supabase) {
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
+  }
+  const response = await fetch(path, {
+    method: options.method || (options.body ? 'POST' : 'GET'),
+    headers,
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  let payload: any = null;
   try {
-    await fetch('/api/notify-appointment', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  if (!response.ok || payload?.success === false) {
+    throw new Error(payload?.error || `Error ${response.status} en el servidor`);
+  }
+  return payload as T;
+}
+
+// Notificación por correo en segundo plano (requiere sesión; el servidor valida permisos)
+const safeNotifyAppointment = async (payload: { appointmentId: string; event?: 'created' | 'status' }) => {
+  try {
+    await apiFetch('/api/notify/appointment', { body: payload });
   } catch (e) {
-    console.warn('[AgendaEC] Notificación asíncrona de cita:', e);
+    console.warn('[AgendaEC] Notificación de cita no enviada:', e);
   }
 };
+
+/** Postgres devuelve TIME como "HH:MM:SS"; la interfaz usa "HH:MM". */
+const hhmm = (value: any): string => (typeof value === 'string' ? value.slice(0, 5) : value);
+
+const normalizeProfessional = (p: any): Professional => ({
+  ...p,
+  work_start_time: hhmm(p.work_start_time),
+  work_end_time: hhmm(p.work_end_time),
+  break_start: p.break_start ? hhmm(p.break_start) : null,
+  break_end: p.break_end ? hhmm(p.break_end) : null,
+});
+
+const normalizeAppointment = (apt: any): Appointment => ({
+  ...apt,
+  start_time: hhmm(apt.start_time),
+  end_time: hhmm(apt.end_time),
+  client_name: apt.client?.full_name || apt.client_name,
+  client_email: apt.client?.email || apt.client_email,
+  client_phone: apt.client?.phone || apt.client_phone,
+  client_billing: apt.client
+    ? {
+        tax_id_type: apt.client.tax_id_type,
+        tax_id: apt.client.tax_id,
+        billing_name: apt.client.billing_name,
+        billing_address: apt.client.billing_address
+      }
+    : undefined,
+  service_name: apt.service?.name || apt.service_name,
+  professional_name: apt.professional?.name || apt.professional_name,
+  business_name: apt.business?.name || apt.business_name,
+});
+
+/** Convierte errores de Postgres/RPC en mensajes legibles. */
+const rpcError = (error: any): Error => new Error(formatErrorMessage(error?.message ? error : String(error)));
 
 // ==========================================
 // CAPA DE ACCESO A DATOS EXCLUSIVA DE SUPABASE (SIN DATOS SEMILLA)
@@ -184,6 +240,9 @@ export const db = {
       is_visible: business.is_visible !== false,
       google_maps_url: business.google_maps_url || null
     };
+    if (business.plan) payload.plan = business.plan;
+    if (business.email) payload.email = business.email;
+    if (business.whatsapp) payload.whatsapp = business.whatsapp;
     const { data, error } = await supabase.from('businesses').insert(payload).select().single();
     if (error) throw error;
     return data;
@@ -204,6 +263,13 @@ export const db = {
     if (business.certificates !== undefined) payload.certificates = business.certificates;
     if (business.is_visible !== undefined) payload.is_visible = business.is_visible;
     if (business.google_maps_url !== undefined) payload.google_maps_url = business.google_maps_url;
+    const extraFields: (keyof Business)[] = [
+      'email', 'whatsapp', 'timezone', 'slot_interval_minutes', 'min_advance_minutes',
+      'max_advance_days', 'cancellation_hours', 'auto_confirm', 'plan', 'status'
+    ];
+    extraFields.forEach((field) => {
+      if (business[field] !== undefined) payload[field] = business[field];
+    });
 
     const { data, error } = await supabase.from('businesses').update(payload).eq('id', id).select().single();
     if (error) throw error;
@@ -245,7 +311,9 @@ export const db = {
       duration_minutes: Number(service.duration_minutes) || 30,
       price: Number(service.price) || 0,
       image_url: service.image_url || null,
-      image_urls: service.image_urls || []
+      image_urls: service.image_urls || [],
+      payment_mode: service.payment_mode || 'none',
+      deposit_percent: Number(service.deposit_percent) || 30
     };
     if (service.category_id && isValidUUID(service.category_id)) {
       payload.category_id = service.category_id;
@@ -265,6 +333,8 @@ export const db = {
     if (service.price !== undefined) payload.price = Number(service.price);
     if (service.image_url !== undefined) payload.image_url = service.image_url;
     if (service.image_urls !== undefined) payload.image_urls = service.image_urls;
+    if (service.payment_mode !== undefined) payload.payment_mode = service.payment_mode;
+    if (service.deposit_percent !== undefined) payload.deposit_percent = Number(service.deposit_percent) || 30;
     if (service.category_id !== undefined) {
       payload.category_id = isValidUUID(service.category_id) ? service.category_id : null;
     }
@@ -292,7 +362,7 @@ export const db = {
         console.error('Error al consultar profesionales de Supabase:', error.message || error);
         return [];
       }
-      return data || [];
+      return (data || []).map(normalizeProfessional);
     } catch (err) {
       console.error('Excepción al consultar profesionales en Supabase:', err);
       return [];
@@ -310,14 +380,17 @@ export const db = {
       work_days: professional.work_days || [1, 2, 3, 4, 5],
       work_start_time: professional.work_start_time || '09:00',
       work_end_time: professional.work_end_time || '18:00',
-      service_ids: professional.service_ids || []
+      service_ids: professional.service_ids || [],
+      break_start: professional.break_start || null,
+      break_end: professional.break_end || null,
+      is_active: professional.is_active !== false
     };
     if (professional.user_id && isValidUUID(professional.user_id)) {
       payload.user_id = professional.user_id;
     }
     const { data, error } = await supabase.from('professionals').insert(payload).select().single();
     if (error) throw error;
-    return data;
+    return normalizeProfessional(data);
   },
 
   async updateProfessional(id: string, professional: Partial<Professional>): Promise<Professional> {
@@ -332,12 +405,15 @@ export const db = {
     if (professional.work_start_time !== undefined) payload.work_start_time = professional.work_start_time;
     if (professional.work_end_time !== undefined) payload.work_end_time = professional.work_end_time;
     if (professional.service_ids !== undefined) payload.service_ids = professional.service_ids;
+    if (professional.break_start !== undefined) payload.break_start = professional.break_start || null;
+    if (professional.break_end !== undefined) payload.break_end = professional.break_end || null;
+    if (professional.is_active !== undefined) payload.is_active = professional.is_active;
     if (professional.user_id !== undefined) {
       payload.user_id = isValidUUID(professional.user_id) ? professional.user_id : null;
     }
     const { data, error } = await supabase.from('professionals').update(payload).eq('id', id).select().single();
     if (error) throw error;
-    return data;
+    return normalizeProfessional(data);
   },
 
   async deleteProfessional(id: string): Promise<void> {
@@ -409,8 +485,67 @@ export const db = {
     return data;
   },
 
-  async updateProfileRole(id: string, role: UserRole, businessId?: string): Promise<Profile> {
-    return this.updateProfile(id, { role, business_id: businessId });
+  /** Cambio global de rol (solo súper administrador). Gestiona las membresías por negocio. */
+  async updateProfileRole(id: string, role: UserRole, businessId?: string): Promise<void> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { error } = await supabase.rpc('admin_set_user_role', {
+      p_user_id: id,
+      p_role: role,
+      p_business_id: businessId && isValidUUID(businessId) ? businessId : null
+    });
+    if (error) throw rpcError(error);
+  },
+
+  // --- EQUIPO (MEMBRESÍAS) ---
+  async findProfileByEmail(businessId: string, email: string): Promise<Profile | null> {
+    if (!supabase) return null;
+    const { data, error } = await supabase.rpc('find_profile_by_email', { p_business_id: businessId, p_email: email });
+    if (error) throw rpcError(error);
+    return (data && data[0]) || null;
+  },
+
+  async addBusinessMember(businessId: string, userId: string, role: 'admin' | 'professional' = 'professional'): Promise<void> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { error } = await supabase.rpc('add_business_member', { p_business_id: businessId, p_user_id: userId, p_role: role });
+    if (error) throw rpcError(error);
+  },
+
+  async removeBusinessMember(businessId: string, userId: string): Promise<void> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { error } = await supabase.rpc('remove_business_member', { p_business_id: businessId, p_user_id: userId });
+    if (error) throw rpcError(error);
+  },
+
+  async getBusinessMembers(businessId: string): Promise<BusinessMember[]> {
+    if (!supabase) return [];
+    const { data, error } = await supabase
+      .from('business_members')
+      .select('business_id, user_id, role, created_at, profile:profiles(full_name, email)')
+      .eq('business_id', businessId);
+    if (error) {
+      console.error('Error al consultar miembros:', error.message);
+      return [];
+    }
+    return (data || []).map((m: any) => ({
+      ...m,
+      full_name: m.profile?.full_name,
+      email: m.profile?.email
+    }));
+  },
+
+  /** Autoregistro: el usuario crea su negocio y queda como propietario. */
+  async createMyBusiness(input: { name: string; slug: string; category: string; phone: string; address: string; description?: string }): Promise<Business> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { data, error } = await supabase.rpc('create_my_business', {
+      p_name: input.name,
+      p_slug: input.slug,
+      p_category: input.category,
+      p_phone: input.phone,
+      p_address: input.address,
+      p_description: input.description || null
+    });
+    if (error) throw rpcError(error);
+    return data as Business;
   },
 
   async deleteProfile(id: string): Promise<void> {
@@ -425,7 +560,7 @@ export const db = {
     try {
       let query = supabase.from('appointments').select(`
         *,
-        client:profiles(email, full_name, phone),
+        client:profiles(email, full_name, phone, tax_id_type, tax_id, billing_name, billing_address),
         service:services(name, price),
         professional:professionals(name),
         business:businesses(name)
@@ -447,67 +582,302 @@ export const db = {
         return [];
       }
 
-      return (data || []).map((apt: any) => ({
-        ...apt,
-        client_name: apt.client?.full_name || apt.client_name,
-        service_name: apt.service?.name || apt.service_name,
-        professional_name: apt.professional?.name || apt.professional_name,
-        business_name: apt.business?.name || apt.business_name
-      }));
+      return (data || []).map(normalizeAppointment);
     } catch (err) {
       console.error('Excepción al consultar citas en Supabase:', err);
       return [];
     }
   },
 
-  async createAppointment(appointment: Omit<Appointment, 'id' | 'created_at'>): Promise<Appointment> {
-    if (!supabase) throw new Error('Supabase no está configurado');
-    const payload: any = {
-      business_id: appointment.business_id,
-      client_id: appointment.client_id,
-      service_id: appointment.service_id,
-      professional_id: appointment.professional_id,
-      appointment_date: appointment.appointment_date,
-      start_time: appointment.start_time,
-      end_time: appointment.end_time,
-      status: appointment.status || 'reserved',
-      notes: appointment.notes || null
-    };
-    const { data, error } = await supabase.from('appointments').insert(payload).select().single();
-    if (error) throw error;
-
-    // Notificación en segundo plano
-    safeNotifyAppointment({
-      appointmentId: data.id,
-      appointment: {
-        ...data,
-        client_name: appointment.client_name,
-        service_name: appointment.service_name,
-        professional_name: appointment.professional_name,
-        business_name: appointment.business_name
-      }
+  /** Horarios disponibles calculados en la base de datos (considera TODAS las citas, descansos y feriados). */
+  async getAvailableSlots(professionalId: string, serviceId: string, date: string): Promise<string[]> {
+    if (!supabase) return [];
+    const { data, error } = await supabase.rpc('get_available_slots', {
+      p_professional_id: professionalId,
+      p_service_id: serviceId,
+      p_date: date
     });
+    if (error) throw rpcError(error);
+    return (data || []).map((row: { slot_start: string }) => row.slot_start);
+  },
 
-    return {
-      ...data,
-      client_name: appointment.client_name,
-      service_name: appointment.service_name,
-      professional_name: appointment.professional_name,
-      business_name: appointment.business_name
-    };
+  /**
+   * Reserva transaccional. La base de datos valida disponibilidad, congela el precio
+   * y decide si la cita requiere pago en línea (estado awaiting_payment).
+   * Si clientId se envía, solo el personal del negocio puede reservar a nombre de otro.
+   */
+  async bookAppointment(input: {
+    serviceId: string;
+    professionalId: string;
+    date: string;
+    startTime: string;
+    notes?: string;
+    clientId?: string;
+  }): Promise<Appointment> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { data, error } = await supabase.rpc('book_appointment', {
+      p_service_id: input.serviceId,
+      p_professional_id: input.professionalId,
+      p_date: input.date,
+      p_start_time: input.startTime,
+      p_notes: input.notes || null,
+      p_client_id: input.clientId || null
+    });
+    if (error) throw rpcError(error);
+    const apt = normalizeAppointment(data);
+    if (apt.status !== 'awaiting_payment') {
+      safeNotifyAppointment({ appointmentId: apt.id, event: 'created' });
+    }
+    return apt;
+  },
+
+  /** @deprecated Usa bookAppointment. Se mantiene por compatibilidad. */
+  async createAppointment(appointment: Omit<Appointment, 'id' | 'created_at'>): Promise<Appointment> {
+    return this.bookAppointment({
+      serviceId: appointment.service_id,
+      professionalId: appointment.professional_id,
+      date: appointment.appointment_date,
+      startTime: appointment.start_time,
+      notes: appointment.notes,
+      clientId: appointment.client_id
+    });
   },
 
   async updateAppointmentStatus(id: string, status: Appointment['status']): Promise<Appointment> {
     if (!supabase) throw new Error('Supabase no está configurado');
     const { data, error } = await supabase.from('appointments').update({ status }).eq('id', id).select().single();
-    if (error) throw error;
+    if (error) throw rpcError(error);
+    safeNotifyAppointment({ appointmentId: id, event: 'status' });
+    // Facturación automática: el servidor solo emite si el negocio la tiene activada
+    if (status === 'attended') {
+      apiFetch(`/api/sri/appointments/${id}/invoice`, { body: { auto: true } }).catch((e) =>
+        console.warn('[SRI] Factura automática no emitida:', e.message)
+      );
+    }
+    return normalizeAppointment(data);
+  },
 
-    safeNotifyAppointment({
-      appointmentId: id,
-      statusUpdate: status
+  /** Cancelación con la política de anticipación del negocio (clientes) o libre (personal). */
+  async cancelAppointment(id: string, reason?: string): Promise<Appointment> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { data, error } = await supabase.rpc('cancel_appointment', { p_appointment_id: id, p_reason: reason || null });
+    if (error) throw rpcError(error);
+    safeNotifyAppointment({ appointmentId: id, event: 'status' });
+    return normalizeAppointment(data);
+  },
+
+  // --- PAGOS ---
+  async businessAcceptsOnlinePayments(businessId: string): Promise<boolean> {
+    if (!supabase || !isValidUUID(businessId)) return false;
+    const { data, error } = await supabase.rpc('business_accepts_online_payments', { p_business_id: businessId });
+    if (error) return false;
+    return Boolean(data);
+  },
+
+  async getPayments(businessId: string): Promise<Payment[]> {
+    if (!supabase) return [];
+    const { data, error } = await supabase
+      .from('payments')
+      .select('*, appointment:appointments(appointment_date, start_time, client:profiles(full_name, email), service:services(name))')
+      .eq('business_id', businessId)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) {
+      console.error('Error al consultar pagos:', error.message);
+      return [];
+    }
+    return (data || []) as Payment[];
+  },
+
+  async getPaymentSettings(businessId: string): Promise<PaymentSettings> {
+    const res = await apiFetch<{ settings: PaymentSettings }>(`/api/businesses/${businessId}/payment-settings`);
+    return res.settings;
+  },
+
+  async savePaymentSettings(businessId: string, settings: Partial<PaymentSettings> & { token?: string; clear_token?: boolean }): Promise<PaymentSettings> {
+    const res = await apiFetch<{ settings: PaymentSettings }>(`/api/businesses/${businessId}/payment-settings`, {
+      method: 'PUT',
+      body: settings
     });
+    return res.settings;
+  },
 
+  /** Inicia el pago de una cita en estado awaiting_payment. Devuelve la URL a la que redirigir. */
+  async preparePayment(appointmentId: string): Promise<{ redirectUrl: string; mode: string; payWithPayPhone?: string }> {
+    return apiFetch('/api/payments/prepare', { body: { appointmentId } });
+  },
+
+  async confirmPayment(params: { id?: string | null; clientTransactionId: string; cancelled?: boolean }): Promise<PaymentSummary> {
+    const res = await apiFetch<{ payment: PaymentSummary }>('/api/payments/confirm', { body: params });
+    return res.payment;
+  },
+
+  async getMockPayment(clientTransactionId: string): Promise<PaymentSummary> {
+    const res = await apiFetch<{ payment: PaymentSummary }>(`/api/payments/mock/${encodeURIComponent(clientTransactionId)}`);
+    return res.payment;
+  },
+
+  async completeMockPayment(clientTransactionId: string, approved: boolean): Promise<PaymentSummary> {
+    const res = await apiFetch<{ payment: PaymentSummary }>('/api/payments/mock/complete', {
+      body: { clientTransactionId, approved }
+    });
+    return res.payment;
+  },
+
+  async refundPayment(paymentId: string): Promise<PaymentSummary> {
+    const res = await apiFetch<{ payment: PaymentSummary }>(`/api/payments/${paymentId}/refund`, { body: {} });
+    return res.payment;
+  },
+
+  // --- FACTURACIÓN ELECTRÓNICA SRI ---
+  async getTaxSettings(businessId: string): Promise<TaxSettings> {
+    const res = await apiFetch<{ settings: TaxSettings }>(`/api/sri/businesses/${businessId}/settings`);
+    return res.settings;
+  },
+
+  async saveTaxSettings(
+    businessId: string,
+    settings: Partial<TaxSettings> & { certificate_base64?: string; certificate_password?: string }
+  ): Promise<TaxSettings> {
+    const res = await apiFetch<{ settings: TaxSettings }>(`/api/sri/businesses/${businessId}/settings`, {
+      method: 'PUT',
+      body: settings
+    });
+    return res.settings;
+  },
+
+  async getInvoices(businessId: string): Promise<ElectronicInvoice[]> {
+    if (!supabase) return [];
+    const { data, error } = await supabase
+      .from('electronic_invoices')
+      .select('id, business_id, appointment_id, ambiente, numero, secuencial, clave_acceso, fecha_emision, buyer_id_type, buyer_id, buyer_name, buyer_email, buyer_address, iva_rate, subtotal_iva, subtotal_0, iva, total, forma_pago, items, status, sri_messages, authorization_number, authorized_at, created_at')
+      .eq('business_id', businessId)
+      .order('created_at', { ascending: false })
+      .limit(300);
+    if (error) {
+      console.error('Error al consultar facturas:', error.message);
+      return [];
+    }
+    return (data || []) as ElectronicInvoice[];
+  },
+
+  async getInvoiceXml(invoiceId: string): Promise<{ xml: string; numero: string } | null> {
+    if (!supabase) return null;
+    const { data } = await supabase
+      .from('electronic_invoices')
+      .select('numero, xml_authorized, xml_signed')
+      .eq('id', invoiceId)
+      .maybeSingle();
+    if (!data) return null;
+    return { xml: data.xml_authorized || data.xml_signed || '', numero: data.numero };
+  },
+
+  /** Emite la factura electrónica de una cita (firma + envío al SRI). */
+  async issueInvoice(appointmentId: string, buyer?: BuyerData | null, auto = false): Promise<InvoiceResult> {
+    const res = await apiFetch<{ invoice: InvoiceResult }>(`/api/sri/appointments/${appointmentId}/invoice`, {
+      body: { buyer: buyer || undefined, auto }
+    });
+    return res.invoice;
+  },
+
+  async refreshInvoice(invoiceId: string): Promise<InvoiceResult> {
+    const res = await apiFetch<{ invoice: InvoiceResult }>(`/api/sri/invoices/${invoiceId}/refresh`, { body: {} });
+    return res.invoice;
+  },
+
+  async syncDeclarations(businessId: string): Promise<TaxDeclaration[]> {
+    const res = await apiFetch<{ declarations: TaxDeclaration[] }>(`/api/sri/businesses/${businessId}/declarations/sync`, { body: {} });
+    return res.declarations;
+  },
+
+  async markDeclaration(id: string, declared: boolean, notes?: string): Promise<void> {
+    if (!supabase) return;
+    const { error } = await supabase
+      .from('tax_declarations')
+      .update({
+        status: declared ? 'declared' : 'pending',
+        declared_at: declared ? new Date().toISOString() : null,
+        notes: notes ?? null
+      })
+      .eq('id', id);
+    if (error) throw rpcError(error);
+  },
+
+  /** Datos de facturación del propio cliente (cédula/RUC, nombre, dirección). */
+  async updateMyBillingData(userId: string, data: { tax_id_type: string | null; tax_id: string | null; billing_name: string | null; billing_address: string | null }): Promise<void> {
+    if (!supabase) return;
+    const { error } = await supabase.from('profiles').update(data).eq('id', userId);
+    if (error) throw rpcError(error);
+  },
+
+  // --- CIERRES / FERIADOS ---
+  async getClosures(businessId: string): Promise<BusinessClosure[]> {
+    if (!supabase) return [];
+    const { data, error } = await supabase
+      .from('business_closures')
+      .select('*')
+      .eq('business_id', businessId)
+      .gte('closure_date', new Date(Date.now() - 86400000).toISOString().slice(0, 10))
+      .order('closure_date');
+    if (error) {
+      console.error('Error al consultar cierres:', error.message);
+      return [];
+    }
+    return data || [];
+  },
+
+  async createClosure(closure: Omit<BusinessClosure, 'id' | 'created_at'>): Promise<BusinessClosure> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { data, error } = await supabase.from('business_closures').insert({
+      business_id: closure.business_id,
+      professional_id: closure.professional_id || null,
+      closure_date: closure.closure_date,
+      reason: closure.reason || null
+    }).select().single();
+    if (error) throw rpcError(error);
     return data;
+  },
+
+  async deleteClosure(id: string): Promise<void> {
+    if (!supabase) return;
+    const { error } = await supabase.from('business_closures').delete().eq('id', id);
+    if (error) throw rpcError(error);
+  },
+
+  // --- LEADS (landing para negocios) ---
+  async submitLead(lead: Record<string, string>): Promise<void> {
+    await apiFetch('/api/leads', { body: lead });
+  },
+
+  async getLeads(): Promise<Lead[]> {
+    if (!supabase) return [];
+    const { data, error } = await supabase.from('leads').select('*').order('created_at', { ascending: false }).limit(500);
+    if (error) {
+      console.error('Error al consultar leads:', error.message);
+      return [];
+    }
+    return data || [];
+  },
+
+  async updateLeadStatus(id: string, status: Lead['status']): Promise<void> {
+    if (!supabase) return;
+    const { error } = await supabase.from('leads').update({ status }).eq('id', id);
+    if (error) throw rpcError(error);
+  },
+
+  // --- STORAGE ---
+  /** Sube una imagen/PDF al bucket "media" bajo business/<id>/ y devuelve la URL pública. */
+  async uploadMedia(businessId: string, file: File): Promise<string> {
+    if (!supabase || !isValidUUID(businessId)) throw new Error('Storage no disponible');
+    const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const path = `business/${businessId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error } = await supabase.storage.from('media').upload(path, file, {
+      cacheControl: '31536000',
+      upsert: false,
+      contentType: file.type || undefined
+    });
+    if (error) throw rpcError(error);
+    return supabase.storage.from('media').getPublicUrl(path).data.publicUrl;
   },
 
   async deleteAppointment(id: string): Promise<void> {
@@ -610,145 +980,24 @@ export const db = {
     if (error) throw error;
   },
 
-  // --- ANALÍTICAS DE NEGOCIO ---
-  async getAnalytics(businessId: string): Promise<BusinessAnalytics> {
-    try {
-      const appointments = await this.getAppointments(businessId);
-      const services = await this.getServices(businessId);
-      const professionals = await this.getProfessionals(businessId);
-      const reviews = await this.getReviews(businessId);
-
-      const totalAppointments = appointments.length;
-      const completedAppointments = appointments.filter(a => 
-        a && (a.status === 'completed' || a.status === 'attended')
-      ).length;
-      const cancelledAppointments = appointments.filter(a => a && a.status === 'cancelled').length;
-
-      let totalRevenue = 0;
-      appointments.forEach(a => {
-        if (a && (a.status === 'completed' || a.status === 'attended')) {
-          const s = services.find(srv => srv.id === a.service_id);
-          if (s) {
-            totalRevenue += Number(s.price);
-          }
-        }
-      });
-
-      const avgRating = reviews.length > 0 
-        ? Number((reviews.reduce((sum, r) => sum + (r?.rating || 0), 0) / reviews.length).toFixed(1))
-        : 5.0;
-
-      const serviceCounts: Record<string, { count: number; revenue: number }> = {};
-      appointments.forEach(a => {
-        if (a) {
-          const s = services.find(srv => srv.id === a.service_id);
-          if (s) {
-            if (!serviceCounts[s.name]) {
-              serviceCounts[s.name] = { count: 0, revenue: 0 };
-            }
-            serviceCounts[s.name].count += 1;
-            if (a.status === 'completed' || a.status === 'attended') {
-              serviceCounts[s.name].revenue += Number(s.price);
-            }
-          }
-        }
-      });
-      const popularServices = Object.entries(serviceCounts).map(([serviceName, info]) => ({
-        serviceName,
-        count: info.count,
-        revenue: info.revenue
-      })).sort((a, b) => b.count - a.count).slice(0, 5);
-
-      const profCounts: Record<string, number> = {};
-      appointments.forEach(a => {
-        if (a) {
-          const p = professionals.find(prof => prof.id === a.professional_id);
-          if (p) {
-            profCounts[p.name] = (profCounts[p.name] || 0) + 1;
-          }
-        }
-      });
-      const professionalLoad = Object.entries(profCounts).map(([professionalName, count]) => ({
-        professionalName,
-        count
-      })).sort((a, b) => b.count - a.count);
-
-      const statusCounts: Record<string, number> = { pending: 0, reserved: 0, attended: 0, cancelled: 0 };
-      appointments.forEach(a => {
-        if (a) {
-          const mappedStatus = 
-            a.status === 'confirmed' ? 'reserved' : 
-            a.status === 'completed' ? 'attended' : 
-            a.status;
-          if (mappedStatus in statusCounts) {
-            statusCounts[mappedStatus] = (statusCounts[mappedStatus] || 0) + 1;
-          }
-        }
-      });
-      const appointmentsByStatus = Object.entries(statusCounts).map(([status, count]) => ({
-        status: status === 'pending' ? 'Pendiente' : status === 'reserved' ? 'Reservado' : status === 'cancelled' ? 'Cancelada' : 'Atendido',
-        count
-      }));
-
-      return {
-        totalAppointments,
-        completedAppointments,
-        cancelledAppointments,
-        totalRevenue,
-        averageRating: avgRating,
-        popularServices,
-        professionalLoad,
-        appointmentsByStatus
-      };
-    } catch (err) {
-      console.error('Error calculando analíticas en db:', err);
-      return {
-        totalAppointments: 0,
-        completedAppointments: 0,
-        cancelledAppointments: 0,
-        totalRevenue: 0,
-        averageRating: 5.0,
-        popularServices: [],
-        professionalLoad: [],
-        appointmentsByStatus: []
-      };
-    }
+  // --- MÉTRICAS (calculadas en la base de datos) ---
+  async getBusinessMetrics(businessId: string, from: string, to: string, filters: { professionalId?: string; serviceId?: string } = {}): Promise<BusinessMetrics> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { data, error } = await supabase.rpc('business_metrics', {
+      p_business_id: businessId,
+      p_from: from,
+      p_to: to,
+      p_professional_id: filters.professionalId || null,
+      p_service_id: filters.serviceId || null
+    });
+    if (error) throw rpcError(error);
+    return data as BusinessMetrics;
   },
 
-  // --- ANALÍTICAS GLOBALES SUPERADMIN ---
-  async getGlobalSuperadminAnalytics(): Promise<{
-    totalBusinesses: number;
-    totalUsers: number;
-    totalAppointments: number;
-    totalRevenue: number;
-  }> {
-    try {
-      const businesses = await this.getBusinesses();
-      const profiles = await this.getProfiles();
-      const appointments = await this.getAppointments();
-
-      const totalAppointments = appointments.length;
-      let totalRevenue = 0;
-      appointments.forEach(a => {
-        if (a.status === 'completed' || a.status === 'attended') {
-          totalRevenue += Number((a as any).price || 0);
-        }
-      });
-
-      return {
-        totalBusinesses: businesses.length,
-        totalUsers: profiles.length,
-        totalAppointments,
-        totalRevenue
-      };
-    } catch (err) {
-      console.error('Error obteniendo analíticas globales:', err);
-      return {
-        totalBusinesses: 0,
-        totalUsers: 0,
-        totalAppointments: 0,
-        totalRevenue: 0
-      };
-    }
+  async getPlatformMetrics(): Promise<PlatformMetrics> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { data, error } = await supabase.rpc('platform_metrics');
+    if (error) throw rpcError(error);
+    return data as PlatformMetrics;
   }
 };

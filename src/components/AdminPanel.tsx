@@ -10,10 +10,16 @@ import {
 } from 'recharts';
 import { db } from '../lib/db';
 import { fileToBase64Optimized } from '../lib/imageUtils';
-import { 
-  Business, Service, Professional, Appointment, Category, BusinessAnalytics, Certificate, Profile, ClientHistoryRecord 
+import {
+  Business, Service, Professional, Appointment, Category, Certificate, Profile, ClientHistoryRecord
 } from '../types';
+import type { AdminTab } from '../App';
 import { downloadTicket } from '../lib/ticket';
+import { PAYMENT_STATUS_LABELS, statusLabel } from '../lib/format';
+import AnalyticsDashboard from './AnalyticsDashboard';
+import PaymentSettingsPanel from './PaymentSettingsPanel';
+import ScheduleSettingsPanel from './ScheduleSettingsPanel';
+import BillingPanel from './BillingPanel';
 
 const AVATAR_PRESETS = [
   'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&h=150&fit=crop',
@@ -30,8 +36,8 @@ interface AdminPanelProps {
   businessId: string;
   currentUser: Profile;
   onNavigateBack: () => void;
-  activeTab?: 'analytics' | 'appointments' | 'services' | 'professionals' | 'info';
-  setActiveTab?: (tab: 'analytics' | 'appointments' | 'services' | 'professionals' | 'info') => void;
+  activeTab?: AdminTab;
+  setActiveTab?: (tab: AdminTab) => void;
   onChangeBusinessId?: (id: string) => void;
 }
 
@@ -43,7 +49,7 @@ export default function AdminPanel({
   setActiveTab: controlledSetActiveTab,
   onChangeBusinessId
 }: AdminPanelProps) {
-  const [localActiveTab, setLocalActiveTab] = useState<'analytics' | 'appointments' | 'services' | 'professionals' | 'info'>('analytics');
+  const [localActiveTab, setLocalActiveTab] = useState<AdminTab>('analytics');
   
   const activeTab = controlledActiveTab !== undefined ? controlledActiveTab : localActiveTab;
   const setActiveTab = controlledSetActiveTab !== undefined ? controlledSetActiveTab : setLocalActiveTab;
@@ -55,16 +61,9 @@ export default function AdminPanel({
   const [categories, setCategories] = useState<Category[]>([]);
   const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [analytics, setAnalytics] = useState<BusinessAnalytics | null>(null);
   const [profilesList, setProfilesList] = useState<Profile[]>([]);
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [professionalProfiles, setProfessionalProfiles] = useState<Profile[]>([]);
-  const [analyticsReviews, setAnalyticsReviews] = useState<any[]>([]);
-  const [analyticsStartDate, setAnalyticsStartDate] = useState<string>('');
-  const [analyticsEndDate, setAnalyticsEndDate] = useState<string>('');
-  const [analyticsServiceId, setAnalyticsServiceId] = useState<string>('all');
-  const [analyticsProfessionalId, setAnalyticsProfessionalId] = useState<string>('all');
-  const [datePreset, setDatePreset] = useState<string>('all');
 
   // Estados de Historial Clínico y Filtros de Citas
   const [aptFilter, setAptFilter] = useState<'all' | 'pending' | 'attended'>('all');
@@ -122,9 +121,15 @@ export default function AdminPanel({
   const [srvGalleryMode, setSrvGalleryMode] = useState<'upload' | 'link'>('upload');
   const [srvGalleryLinkInput, setSrvGalleryLinkInput] = useState('');
 
-  // Utilidad para convertir archivo de almacenamiento interno a Base64 Data URL optimizado
-  const handleFileToBase64 = (file: File): Promise<string> => {
-    return fileToBase64Optimized(file);
+  // Sube el archivo a Supabase Storage (bucket "media"); si falla, usa Base64 optimizado como respaldo
+  const handleFileToBase64 = async (file: File): Promise<string> => {
+    const targetBusinessId = business?.id || businessId;
+    try {
+      return await db.uploadMedia(targetBusinessId, file);
+    } catch (err) {
+      console.warn('Storage no disponible, usando Base64:', err);
+      return fileToBase64Optimized(file);
+    }
   };
 
   // Carga e inicialización
@@ -136,9 +141,9 @@ export default function AdminPanel({
       let activeId = businessId;
       let current = allBiz.find(b => b.id === activeId);
       
-      // Si el ID de negocio no se encuentra y hay negocios en la base de datos,
-      // seleccionamos el primero disponible de forma transparente.
-      if (!current && allBiz.length > 0) {
+      // Solo el súper admin puede saltar a otro negocio si el seleccionado no existe.
+      // Un administrador SIEMPRE trabaja sobre su propio negocio (multi-tenant).
+      if (!current && allBiz.length > 0 && currentUser.role === 'superadmin') {
         activeId = allBiz[0].id;
         current = allBiz[0];
         if (onChangeBusinessId) {
@@ -163,14 +168,15 @@ export default function AdminPanel({
       const profs = await db.getProfessionals(activeId);
       setProfessionals(profs);
 
-      const apts = await db.getAppointments(currentUser.role === 'professional' ? currentUser.id : undefined, currentUser.role, activeId);
+      // Firma: getAppointments(businessId, clientId, professionalId).
+      // Un profesional solo ve las citas de su propia ficha.
+      const ownProfessional = profs.find(p => p.user_id === currentUser.id);
+      const apts = await db.getAppointments(
+        activeId,
+        undefined,
+        currentUser.role === 'professional' ? ownProfessional?.id : undefined
+      );
       setAppointments(apts);
-
-      const stats = await db.getAnalytics(activeId);
-      setAnalytics(stats);
-
-      const revs = await db.getReviews(activeId);
-      setAnalyticsReviews(revs);
 
       const allProfs = await db.getProfiles();
       setAllProfiles(allProfs);
@@ -185,151 +191,7 @@ export default function AdminPanel({
     loadBusinessData();
   }, [businessId]);
 
-  const handleApplyDatePreset = (preset: string) => {
-    setDatePreset(preset);
-    const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
 
-    if (preset === 'all') {
-      setAnalyticsStartDate('');
-      setAnalyticsEndDate('');
-    } else if (preset === 'today') {
-      setAnalyticsStartDate(todayStr);
-      setAnalyticsEndDate(todayStr);
-    } else if (preset === '7days') {
-      const past = new Date();
-      past.setDate(today.getDate() - 7);
-      setAnalyticsStartDate(past.toISOString().split('T')[0]);
-      setAnalyticsEndDate(todayStr);
-    } else if (preset === '30days') {
-      const past = new Date();
-      past.setDate(today.getDate() - 30);
-      setAnalyticsStartDate(past.toISOString().split('T')[0]);
-      setAnalyticsEndDate(todayStr);
-    } else if (preset === 'this_month') {
-      const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-      setAnalyticsStartDate(startOfMonth.toISOString().split('T')[0]);
-      setAnalyticsEndDate(todayStr);
-    }
-  };
-
-  const filteredAnalytics = React.useMemo(() => {
-    if (!appointments) return null;
-
-    let filteredApts = [...appointments];
-
-    // 1. Filtrar por profesional
-    if (analyticsProfessionalId !== 'all') {
-      filteredApts = filteredApts.filter(a => a.professional_id === analyticsProfessionalId);
-    }
-
-    // 2. Filtrar por servicio
-    if (analyticsServiceId !== 'all') {
-      filteredApts = filteredApts.filter(a => a.service_id === analyticsServiceId);
-    }
-
-    // 3. Filtrar por fechas
-    if (analyticsStartDate) {
-      const start = new Date(analyticsStartDate);
-      start.setHours(0, 0, 0, 0);
-      filteredApts = filteredApts.filter(a => {
-        if (!a.date) return false;
-        const aptDate = new Date(a.date);
-        return aptDate >= start;
-      });
-    }
-
-    if (analyticsEndDate) {
-      const end = new Date(analyticsEndDate);
-      end.setHours(23, 59, 59, 999);
-      filteredApts = filteredApts.filter(a => {
-        if (!a.date) return false;
-        const aptDate = new Date(a.date);
-        return aptDate <= end;
-      });
-    }
-
-    // Calcular métricas
-    const totalAppointments = filteredApts.length;
-    const completedAppointments = filteredApts.filter(a => 
-      a && (a.status === 'completed' || a.status === 'attended')
-    ).length;
-
-    let totalRevenue = 0;
-    filteredApts.forEach(a => {
-      if (a && (a.status === 'completed' || a.status === 'attended')) {
-        const s = services.find(srv => srv && srv.id === a.service_id);
-        if (s) {
-          totalRevenue += Number(s.price);
-        }
-      }
-    });
-
-    // Calificaciones filtradas por fecha
-    let filteredReviews = [...analyticsReviews];
-    if (analyticsStartDate) {
-      const start = new Date(analyticsStartDate);
-      start.setHours(0, 0, 0, 0);
-      filteredReviews = filteredReviews.filter(r => new Date(r.created_at) >= start);
-    }
-    if (analyticsEndDate) {
-      const end = new Date(analyticsEndDate);
-      end.setHours(23, 59, 59, 999);
-      filteredReviews = filteredReviews.filter(r => new Date(r.created_at) <= end);
-    }
-
-    const averageRating = filteredReviews.length > 0 
-      ? Number((filteredReviews.reduce((sum, r) => sum + (r?.rating || 0), 0) / filteredReviews.length).toFixed(1))
-      : 5.0;
-
-    // Servicios populares
-    const serviceCounts: Record<string, { count: number; revenue: number }> = {};
-    filteredApts.forEach(a => {
-      if (a) {
-        const s = services.find(srv => srv && srv.id === a.service_id);
-        if (s) {
-          if (!serviceCounts[s.name]) {
-            serviceCounts[s.name] = { count: 0, revenue: 0 };
-          }
-          serviceCounts[s.name].count += 1;
-          if (a.status === 'completed' || a.status === 'attended') {
-            serviceCounts[s.name].revenue += Number(s.price);
-          }
-        }
-      }
-    });
-
-    const popularServices = Object.entries(serviceCounts).map(([serviceName, info]) => ({
-      serviceName,
-      count: info.count,
-      revenue: info.revenue
-    })).sort((a, b) => b.count - a.count).slice(0, 5);
-
-    // Carga de profesionales
-    const profCounts: Record<string, number> = {};
-    filteredApts.forEach(a => {
-      if (a) {
-        const p = professionals.find(prof => prof && prof.id === a.professional_id);
-        if (p) {
-          profCounts[p.name] = (profCounts[p.name] || 0) + 1;
-        }
-      }
-    });
-
-    const professionalLoad = Object.entries(profCounts).map(([professionalName, count]) => ({
-      professionalName,
-      count
-    })).sort((a, b) => b.count - a.count);
-
-    return {
-      totalAppointments,
-      completedAppointments,
-      totalRevenue,
-      averageRating,
-      popularServices,
-      professionalLoad
-    };
-  }, [appointments, services, professionals, analyticsReviews, analyticsStartDate, analyticsEndDate, analyticsServiceId, analyticsProfessionalId]);
 
   // Manejadores para Servicios
   const handleSaveService = async (e: React.FormEvent) => {
@@ -381,21 +243,13 @@ export default function AdminPanel({
     if (!editingProfessional || !editingProfessional.name) return;
 
     try {
-      if (editingProfessional.user_id) {
-        const userToLink = allProfiles.find(u => u.id === editingProfessional.user_id);
-        if (userToLink) {
-          if (userToLink.role !== 'professional') {
-            if (currentUser.role !== 'superadmin') {
-              alert('Error: Solo el súper administrador puede cambiar el rol de un usuario o promoverlo.');
-              return;
-            }
-          } else if (userToLink.business_id && userToLink.business_id !== businessId) {
-            if (currentUser.role !== 'superadmin') {
-              alert('Error: Solo el súper administrador puede cambiar la asignación de negocio de un usuario.');
-              return;
-            }
-          }
-        }
+      if (editingProfessional.break_start && editingProfessional.break_end && editingProfessional.break_end <= editingProfessional.break_start) {
+        alert('El fin del descanso debe ser posterior a su inicio.');
+        return;
+      }
+      if ((editingProfessional.work_end_time || '18:00') <= (editingProfessional.work_start_time || '09:00')) {
+        alert('La hora de salida debe ser posterior a la hora de entrada.');
+        return;
       }
 
       if (editingProfessional.id) {
@@ -411,23 +265,50 @@ export default function AdminPanel({
           work_end_time: editingProfessional.work_end_time || '18:00',
           work_days: editingProfessional.work_days || [1, 2, 3, 4, 5],
           service_ids: editingProfessional.service_ids || [],
+          break_start: editingProfessional.break_start || null,
+          break_end: editingProfessional.break_end || null,
           user_id: editingProfessional.user_id
         });
       }
 
-      // Si hay un usuario vinculado, actualizar su rol a 'professional' y asignarle el businessId
+      // Cuenta vinculada: darle acceso al panel de ESTE negocio (membresía), sin tocar otros negocios.
+      // Si ya es administrador del negocio, conserva su rol.
       if (editingProfessional.user_id) {
-        const userToLink = allProfiles.find(u => u.id === editingProfessional.user_id);
-        if (userToLink && (userToLink.role !== 'professional' || userToLink.business_id !== businessId)) {
-          await db.updateProfileRole(editingProfessional.user_id, 'professional', businessId);
+        const linked = allProfiles.find(u => u.id === editingProfessional.user_id);
+        const alreadyAdminHere = linked && linked.business_id === businessId && linked.role === 'admin';
+        if (!alreadyAdminHere) {
+          await db.addBusinessMember(businessId, editingProfessional.user_id, 'professional');
         }
       }
 
       setShowProfessionalModal(false);
       setEditingProfessional(null);
       await loadBusinessData();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error al guardar profesional:', err);
+      alert('No se pudo guardar el profesional: ' + (err.message || err));
+    }
+  };
+
+  // Vincular una cuenta existente por correo (las cuentas de otros negocios no son visibles por privacidad)
+  const [linkEmail, setLinkEmail] = useState('');
+  const handleLinkUserByEmail = async () => {
+    if (!editingProfessional || !linkEmail.trim()) return;
+    try {
+      const profile = await db.findProfileByEmail(businessId, linkEmail.trim());
+      if (!profile) {
+        alert('No existe una cuenta con ese correo. La persona debe registrarse primero en AgendaEC.');
+        return;
+      }
+      setAllProfiles(prev => (prev.some(p => p.id === profile.id) ? prev : [...prev, profile]));
+      setEditingProfessional({
+        ...editingProfessional,
+        user_id: profile.id,
+        email: editingProfessional.email || profile.email
+      });
+      setLinkEmail('');
+    } catch (err: any) {
+      alert(err.message || 'No se pudo buscar la cuenta.');
     }
   };
 
@@ -478,60 +359,15 @@ export default function AdminPanel({
         finalNotes = `Cliente Manual: ${clientName} (${clientPhone || 'Sin teléfono'}, ${clientEmail || 'Sin email'}).\nNotas: ${notes || 'Ninguna'}`;
       }
 
-      // Calcular hora de fin según duración de servicio
-      const serviceObj = services.find(s => s.id === selectedServiceId);
-      const duration = serviceObj ? serviceObj.duration_minutes : 30;
-      
-      const [sh, sm] = startTime.split(':').map(Number);
-      let eh = sh;
-      let em = sm + duration;
-      while (em >= 60) {
-        eh += 1;
-        em -= 60;
-      }
-      const endTime = `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
-
-      // VALIDACIÓN DE TRASLAPE/CHOQUE DE HORARIOS
-      const toMinutes = (t: string) => {
-        const [h, m] = t.split(':').map(Number);
-        return h * 60 + m;
-      };
-
-      const newStartMin = toMinutes(startTime);
-      const newEndMin = toMinutes(endTime);
-
-      const hasOverlap = appointments.some(apt => {
-        // Solo comprobar si la cita es con el mismo profesional en la misma fecha y no está cancelada
-        if (
-          apt.professional_id === selectedProfessionalId &&
-          apt.appointment_date === appointmentDate &&
-          apt.status !== 'cancelled'
-        ) {
-          const existingStartMin = toMinutes(apt.start_time);
-          const existingEndMin = toMinutes(apt.end_time);
-          // Choque si: nuevo inicio < existente fin Y existente inicio < nuevo fin
-          return newStartMin < existingEndMin && existingStartMin < newEndMin;
-        }
-        return false;
-      });
-
-      if (hasOverlap) {
-        const profObj = professionals.find(p => p.id === selectedProfessionalId);
-        alert(`¡Conflicto de Horario!\nEl profesional ${profObj ? profObj.name : ''} ya tiene una cita agendada que se cruza con el horario propuesto (${startTime} - ${endTime}) el día ${appointmentDate}.\nPor favor, selecciona otra hora o cambia de profesional.`);
-        return;
-      }
-
-      // Crear reserva
-      await db.createAppointment({
-        business_id: businessId,
-        client_id: clientId,
-        service_id: selectedServiceId,
-        professional_id: selectedProfessionalId,
-        appointment_date: appointmentDate,
-        start_time: startTime,
-        end_time: endTime,
-        status: 'reserved', // Comienza directamente en reservado
-        notes: finalNotes
+      // Reserva manual del personal: la base de datos impide solapamientos (restricción de exclusión),
+      // aunque permite agendar fuera de las reglas públicas (p. ej. a última hora).
+      await db.bookAppointment({
+        serviceId: selectedServiceId,
+        professionalId: selectedProfessionalId,
+        date: appointmentDate,
+        startTime,
+        notes: finalNotes,
+        clientId
       });
 
       alert('¡Reserva manual creada con éxito!');
@@ -550,9 +386,9 @@ export default function AdminPanel({
         notes: ''
       });
       await loadBusinessData();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error al registrar reserva manual:', err);
-      alert('Error al registrar la cita.');
+      alert('No se pudo registrar la cita: ' + (err.message || err));
     }
   };
 
@@ -561,8 +397,20 @@ export default function AdminPanel({
     try {
       await db.updateAppointmentStatus(id, status);
       await loadBusinessData();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error al actualizar cita:', err);
+      alert('No se pudo actualizar la cita: ' + (err.message || err));
+    }
+  };
+
+  const handleCancelApt = async (id: string) => {
+    const reason = prompt('Motivo de la cancelación (opcional):', '');
+    if (reason === null) return;
+    try {
+      await db.cancelAppointment(id, reason);
+      await loadBusinessData();
+    } catch (err: any) {
+      alert('No se pudo cancelar la cita: ' + (err.message || err));
     }
   };
 
@@ -785,238 +633,28 @@ export default function AdminPanel({
       <div className="space-y-6" id="admin-tab-content">
         
         {/* TAB 1: ANALÍTICAS */}
-        {activeTab === 'analytics' && analytics && (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            {/* Panel de Filtros Avanzados para Analíticas */}
-            <div className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-5 shadow-xl space-y-4" id="analytics-filters">
-              <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-                <div>
-                  <h4 className="font-display italic font-bold text-sm text-[#c5a059]">Filtros de Análisis Operativo</h4>
-                  <p className="text-[11px] text-[#e2e8f0]/60 mt-0.5">Filtra las métricas de ingresos, citas y rendimiento por fechas, servicios o profesionales en tiempo real.</p>
-                </div>
-                {/* Botón de Limpieza */}
-                {(analyticsStartDate || analyticsEndDate || analyticsServiceId !== 'all' || analyticsProfessionalId !== 'all') && (
-                  <button
-                    onClick={() => {
-                      setAnalyticsStartDate('');
-                      setAnalyticsEndDate('');
-                      setAnalyticsServiceId('all');
-                      setAnalyticsProfessionalId('all');
-                      setDatePreset('all');
-                    }}
-                    className="text-[10px] font-bold text-[#c5a059] bg-[#c5a059]/10 border border-[#c5a059]/30 hover:bg-[#c5a059] hover:text-[#0f1115] px-3 py-1.5 rounded transition-all flex items-center gap-1 cursor-pointer font-mono uppercase"
-                  >
-                    <X className="w-3 h-3" /> Limpiar Filtros
-                  </button>
-                )}
-              </div>
+        {activeTab === 'analytics' && business && (
+          <AnalyticsDashboard businessId={business.id} services={services} professionals={professionals} />
+        )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                {/* 1. Preajustes de Fecha */}
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-[#e2e8f0]/40 uppercase tracking-wider block">Rango Rápido</label>
-                  <div className="flex flex-wrap gap-1">
-                    {[
-                      { id: 'all', label: 'Todo' },
-                      { id: 'today', label: 'Hoy' },
-                      { id: '7days', label: '7 Días' },
-                      { id: '30days', label: '30 Días' },
-                      { id: 'this_month', label: 'Este Mes' }
-                    ].map((p) => (
-                      <button
-                        key={p.id}
-                        onClick={() => handleApplyDatePreset(p.id)}
-                        className={`text-[9px] font-bold uppercase px-2 py-1 rounded border transition-all ${
-                          datePreset === p.id
-                            ? 'bg-[#c5a059] text-[#0f1115] border-[#c5a059]'
-                            : 'bg-[#0f1115] text-[#e2e8f0]/60 border-[#2d333b] hover:text-[#e2e8f0] hover:border-[#c5a059]/40'
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+        {/* TAB: REGLAS DE AGENDA, FERIADOS Y EQUIPO */}
+        {activeTab === 'schedule' && business && (
+          <ScheduleSettingsPanel
+            business={business}
+            professionals={professionals}
+            canManageTeam={currentUser.role === 'admin' || currentUser.role === 'superadmin'}
+            onSaved={loadBusinessData}
+          />
+        )}
 
-                {/* 2. Selector de Fechas Manual */}
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-[#e2e8f0]/40 uppercase tracking-wider block">Rango Personalizado</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="date"
-                      value={analyticsStartDate}
-                      onChange={(e) => {
-                        setAnalyticsStartDate(e.target.value);
-                        setDatePreset('custom');
-                      }}
-                      className="w-full bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded p-1.5 text-xs focus:ring-1 focus:ring-[#c5a059] focus:outline-none font-mono"
-                    />
-                    <input
-                      type="date"
-                      value={analyticsEndDate}
-                      onChange={(e) => {
-                        setAnalyticsEndDate(e.target.value);
-                        setDatePreset('custom');
-                      }}
-                      className="w-full bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded p-1.5 text-xs focus:ring-1 focus:ring-[#c5a059] focus:outline-none font-mono"
-                    />
-                  </div>
-                </div>
+        {/* TAB: FACTURACIÓN ELECTRÓNICA SRI Y DECLARACIONES */}
+        {activeTab === 'billing' && business && (
+          <BillingPanel business={business} appointments={appointments} onChanged={loadBusinessData} />
+        )}
 
-                {/* 3. Filtrar por Servicio */}
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-[#e2e8f0]/40 uppercase tracking-wider block">Servicio Específico</label>
-                  <select
-                    value={analyticsServiceId}
-                    onChange={(e) => setAnalyticsServiceId(e.target.value)}
-                    className="w-full bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded p-2 text-xs focus:ring-1 focus:ring-[#c5a059] focus:outline-none"
-                  >
-                    <option value="all" className="bg-[#16191f]">Todos los servicios</option>
-                    {services.map(s => (
-                      <option key={s.id} value={s.id} className="bg-[#16191f]">{s.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* 4. Filtrar por Profesional */}
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-[#e2e8f0]/40 uppercase tracking-wider block">Profesional Asignado</label>
-                  <select
-                    value={analyticsProfessionalId}
-                    onChange={(e) => setAnalyticsProfessionalId(e.target.value)}
-                    className="w-full bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded p-2 text-xs focus:ring-1 focus:ring-[#c5a059] focus:outline-none"
-                  >
-                    <option value="all" className="bg-[#16191f]">Todos los profesionales</option>
-                    {professionals.map(p => (
-                      <option key={p.id} value={p.id} className="bg-[#16191f]">{p.name}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Tarjetas de Métricas Rápidas */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-[#1c2128] p-5 rounded-xl border border-[#2d333b] shadow-xl flex items-center gap-4">
-                <div className="bg-[#0f1115] text-[#c5a059] p-3 rounded-lg border border-[#2d333b]">
-                  <CalendarIcon className="w-6 h-6" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-[#e2e8f0]/40 uppercase tracking-wider block">Citas Totales</span>
-                  <span className="text-2xl font-bold font-mono text-[#e2e8f0]">{(filteredAnalytics || analytics).totalAppointments}</span>
-                </div>
-              </div>
-
-              <div className="bg-[#1c2128] p-5 rounded-xl border border-[#2d333b] shadow-xl flex items-center gap-4">
-                <div className="bg-[#0f1115] text-emerald-400 p-3 rounded-lg border border-[#2d333b]">
-                  <Check className="w-6 h-6" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-[#e2e8f0]/40 uppercase tracking-wider block">Realizadas / Activas</span>
-                  <span className="text-2xl font-bold font-mono text-[#e2e8f0]">{(filteredAnalytics || analytics).completedAppointments}</span>
-                </div>
-              </div>
-
-              <div className="bg-[#1c2128] p-5 rounded-xl border border-[#2d333b] shadow-xl flex items-center gap-4">
-                <div className="bg-[#0f1115] text-[#c5a059] p-3 rounded-lg border border-[#2d333b]">
-                  <DollarSign className="w-6 h-6" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-[#e2e8f0]/40 uppercase tracking-wider block">Ingresos de Servicios</span>
-                  <span className="text-2xl font-bold font-mono text-[#c5a059]">${(filteredAnalytics || analytics).totalRevenue}</span>
-                </div>
-              </div>
-
-              <div className="bg-[#1c2128] p-5 rounded-xl border border-[#2d333b] shadow-xl flex items-center gap-4">
-                <div className="bg-[#0f1115] text-[#c5a059] p-3 rounded-lg border border-[#2d333b]">
-                  <Star className="w-6 h-6 animate-spin-slow" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-[#e2e8f0]/40 uppercase tracking-wider block">Opinión Promedio</span>
-                  <span className="text-2xl font-bold font-mono text-[#e2e8f0]">{(filteredAnalytics || analytics).averageRating} ★</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Gráficos Interactivos de Recharts */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Gráfico 1: Popularidad de Servicios */}
-              <div className="bg-[#1c2128] p-5 rounded-xl border border-[#2d333b] shadow-xl text-[#e2e8f0]">
-                <span className="text-[10px] font-bold text-[#c5a059] uppercase tracking-wider mb-4 block flex items-center gap-1.5">
-                  <Activity className="w-3.5 h-3.5 text-[#c5a059]" />
-                  <span>Rendimiento e Ingreso por Servicio</span>
-                </span>
-                
-                {(filteredAnalytics || analytics).popularServices.length === 0 ? (
-                  <div className="h-64 flex items-center justify-center border border-dashed border-[#2d333b] rounded-lg bg-[#0f1115]/50">
-                    <span className="text-xs text-[#e2e8f0]/40 font-mono">Sin datos operacionales suficientes</span>
-                  </div>
-                ) : (
-                  <div className="h-64">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={(filteredAnalytics || analytics).popularServices} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#2d333b" vertical={false} />
-                        <XAxis dataKey="serviceName" stroke="#e2e8f0" tick={{ fontSize: 9, fill: '#e2e8f0' }} />
-                        <YAxis stroke="#e2e8f0" tick={{ fontSize: 9, fill: '#e2e8f0' }} />
-                        <Tooltip contentStyle={{ backgroundColor: '#16191f', borderColor: '#2d333b', color: '#e2e8f0' }} />
-                        <Legend wrapperStyle={{ fontSize: 10, color: '#e2e8f0' }} />
-                        <Bar name="Citas Registradas" dataKey="count" fill="#c5a059" radius={[4, 4, 0, 0]} />
-                        <Bar name="Ingresos ($)" dataKey="revenue" fill="#b08d4a" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </div>
-
-              {/* Gráfico 2: Carga Operativa de Profesionales */}
-              <div className="bg-[#1c2128] p-5 rounded-xl border border-[#2d333b] shadow-xl text-[#e2e8f0]">
-                <span className="text-[10px] font-bold text-[#c5a059] uppercase tracking-wider mb-4 block flex items-center gap-1.5">
-                  <PieIcon className="w-3.5 h-3.5 text-[#c5a059]" />
-                  <span>Sincronización y Carga de Profesionales</span>
-                </span>
-                
-                {(filteredAnalytics || analytics).professionalLoad.length === 0 ? (
-                  <div className="h-64 flex items-center justify-center border border-dashed border-[#2d333b] rounded-lg bg-[#0f1115]/50">
-                    <span className="text-xs text-[#e2e8f0]/40 font-mono">Sin datos operacionales suficientes</span>
-                  </div>
-                ) : (
-                  <div className="h-64 flex flex-col sm:flex-row items-center justify-center">
-                    <div className="w-full sm:w-1/2 h-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={(filteredAnalytics || analytics).professionalLoad}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={55}
-                            outerRadius={75}
-                            paddingAngle={5}
-                            dataKey="count"
-                            nameKey="professionalName"
-                          >
-                            {(filteredAnalytics || analytics).professionalLoad.map((entry, index) => (
-                              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                            ))}
-                          </Pie>
-                          <Tooltip contentStyle={{ backgroundColor: '#16191f', borderColor: '#2d333b', color: '#e2e8f0' }} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                    </div>
-                    
-                    <div className="w-full sm:w-1/2 space-y-2 mt-4 sm:mt-0 px-4">
-                      {(filteredAnalytics || analytics).professionalLoad.map((item, index) => (
-                        <div key={item.professionalName} className="flex items-center gap-2">
-                          <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
-                          <span className="text-xs font-semibold text-[#e2e8f0]/80 truncate flex-1">{item.professionalName}</span>
-                          <span className="text-xs font-bold text-[#c5a059] font-mono">{item.count} citas</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+        {/* TAB: PAGOS PAYPHONE */}
+        {activeTab === 'payments' && business && (
+          <PaymentSettingsPanel businessId={business.id} services={services} onServicesChanged={loadBusinessData} />
         )}
 
         {/* TAB 2: GESTIÓN DE CITAS */}
@@ -1130,19 +768,24 @@ export default function AdminPanel({
                             <span className="font-mono text-[#e2e8f0]/40 text-[10px]">{apt.start_time} - {apt.end_time}</span>
                           </td>
                           <td className="p-4">
-                            <span className={`px-2.5 py-1 rounded-full text-[9px] font-bold inline-block border ${
+                            <span className={`px-2.5 py-1 rounded-full text-[9px] font-bold inline-block border uppercase ${
                               apt.status === 'confirmed' || apt.status === 'reserved'
                                 ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                                 : apt.status === 'completed' || apt.status === 'attended'
                                 ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                                : apt.status === 'cancelled'
+                                : apt.status === 'cancelled' || apt.status === 'no_show'
                                 ? 'bg-red-500/10 text-red-400 border-red-500/20'
+                                : apt.status === 'awaiting_payment'
+                                ? 'bg-sky-500/10 text-sky-300 border-sky-500/20'
                                 : 'bg-[#c5a059]/10 text-[#c5a059] border border-[#c5a059]/20'
                             }`}>
-                              {apt.status === 'confirmed' || apt.status === 'reserved' ? 'RESERVADO' :
-                               apt.status === 'completed' || apt.status === 'attended' ? 'ATENDIDO' :
-                               apt.status.toUpperCase()}
+                              {statusLabel(apt.status)}
                             </span>
+                            {apt.payment_status && apt.payment_status !== 'not_required' && (
+                              <span className="block mt-1 text-[9px] text-sky-300/80 font-semibold">
+                                {PAYMENT_STATUS_LABELS[apt.payment_status]}
+                              </span>
+                            )}
                           </td>
                           <td className="p-4 text-right">
                             <div className="flex gap-1.5 justify-end items-center">
@@ -1188,9 +831,19 @@ export default function AdminPanel({
                                 </button>
                               )}
 
-                              {apt.status !== 'cancelled' && apt.status !== 'completed' && apt.status !== 'attended' && (
+                              {currentUser.role !== 'professional' && (apt.status === 'confirmed' || apt.status === 'reserved') && (
                                 <button
-                                  onClick={() => handleUpdateAptStatus(apt.id, 'cancelled')}
+                                  onClick={() => handleUpdateAptStatus(apt.id, 'no_show')}
+                                  className="bg-orange-500/10 text-orange-300 border border-orange-500/20 px-2 py-1 rounded hover:bg-orange-500/20 text-[10px] font-bold"
+                                  title="El cliente no se presentó"
+                                >
+                                  No asistió
+                                </button>
+                              )}
+
+                              {['pending', 'reserved', 'confirmed', 'awaiting_payment'].includes(apt.status) && (
+                                <button
+                                  onClick={() => handleCancelApt(apt.id)}
                                   className="bg-red-500/10 text-red-400 border border-red-500/20 p-1 rounded hover:bg-red-500/20"
                                   title="Cancelar Cita"
                                 >
@@ -2367,6 +2020,27 @@ export default function AdminPanel({
                     ? 'Vincular a un usuario permite que ingrese al sistema para gestionar su agenda personal. Si seleccionas un usuario que no tiene rol profesional, el sistema lo ascenderá automáticamente.'
                     : 'Vincula este profesional a una cuenta de acceso con rol profesional asignada a este mismo negocio.'}
                 </p>
+                <div className="flex gap-2 pt-1">
+                  <input
+                    type="email"
+                    value={linkEmail}
+                    onChange={(e) => setLinkEmail(e.target.value)}
+                    placeholder="o vincula por correo: persona@correo.com"
+                    className="flex-1 text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleLinkUserByEmail}
+                    className="px-3 text-xs font-bold rounded-lg border border-[#c5a059]/40 text-[#c5a059] hover:bg-[#c5a059] hover:text-[#0f1115]"
+                  >
+                    Vincular
+                  </button>
+                </div>
+                {editingProfessional.user_id && (
+                  <p className="text-[10px] text-emerald-300">
+                    Cuenta vinculada: {allProfiles.find(p => p.id === editingProfessional.user_id)?.email || editingProfessional.user_id}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-3 bg-[#0f1115] p-4 rounded-xl border border-[#2d333b]">
@@ -2511,6 +2185,27 @@ export default function AdminPanel({
                     required
                     value={editingProfessional.work_end_time || '18:00'}
                     onChange={(e) => setEditingProfessional({ ...editingProfessional, work_end_time: e.target.value })}
+                    className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Descanso desde (opcional)</label>
+                  <input
+                    type="time"
+                    value={editingProfessional.break_start || ''}
+                    onChange={(e) => setEditingProfessional({ ...editingProfessional, break_start: e.target.value || null })}
+                    className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Descanso hasta</label>
+                  <input
+                    type="time"
+                    value={editingProfessional.break_end || ''}
+                    onChange={(e) => setEditingProfessional({ ...editingProfessional, break_end: e.target.value || null })}
                     className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none"
                   />
                 </div>

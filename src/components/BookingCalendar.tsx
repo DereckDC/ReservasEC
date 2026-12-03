@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Calendar as CalendarIcon, Clock, Check, AlertCircle, Sparkles, User, FileText, ChevronLeft, ChevronRight 
+import {
+  Calendar as CalendarIcon, Clock, Check, AlertCircle, Sparkles, User, FileText, ChevronLeft, ChevronRight, CreditCard, ShieldCheck
 } from 'lucide-react';
 import { db } from '../lib/db';
+import { money } from '../lib/format';
 import { Business, Service, Professional, Appointment, Profile } from '../types';
 
 interface BookingCalendarProps {
@@ -25,11 +26,25 @@ export default function BookingCalendar({
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [availableSlots, setAvailableSlots] = useState<string[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<string>('');
-  const [existingAppointments, setExistingAppointments] = useState<Appointment[]>([]);
   const [notes, setNotes] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [success, setSuccess] = useState<boolean>(false);
+  const [bookedAppointment, setBookedAppointment] = useState<Appointment | null>(null);
+  const [acceptsOnlinePayments, setAcceptsOnlinePayments] = useState<boolean>(false);
+  const [redirectingToPayment, setRedirectingToPayment] = useState<boolean>(false);
+
+  useEffect(() => {
+    db.businessAcceptsOnlinePayments(business.id).then(setAcceptsOnlinePayments);
+  }, [business.id]);
+
+  const paymentMode = acceptsOnlinePayments && Number(service.price) > 0 ? service.payment_mode || 'none' : 'none';
+  const upfrontAmount =
+    paymentMode === 'full'
+      ? Number(service.price)
+      : paymentMode === 'deposit'
+        ? Math.max(Math.round(Number(service.price) * (service.deposit_percent || 30)) / 100, 0.01)
+        : 0;
 
   // Navegación del minicalendario interactivo
   const [currentMonth, setCurrentMonth] = useState<Date>(new Date());
@@ -56,72 +71,38 @@ export default function BookingCalendar({
   useEffect(() => {
     if (!selectedProfessional || !selectedDate) return;
 
-    const fetchSlotsAndAppointments = async () => {
+    // La disponibilidad se calcula en la base de datos: ve todas las citas (no solo las del cliente),
+    // descansos, feriados, anticipación mínima y la zona horaria del negocio.
+    const fetchSlots = async () => {
       try {
         setLoading(true);
-        // Cargar citas del negocio
-        const appointments = await db.getAppointments(undefined, undefined, undefined);
-        const filtered = appointments.filter(apt => 
-          apt.professional_id === selectedProfessional.id && 
-          apt.appointment_date === selectedDate &&
-          apt.status !== 'cancelled'
-        );
-        setExistingAppointments(filtered);
-
-        // Calcular intervalos disponibles
-        calculateSlots(selectedProfessional, filtered);
-      } catch (err) {
+        setError('');
+        const slots = await db.getAvailableSlots(selectedProfessional.id, service.id, selectedDate);
+        setAvailableSlots(slots);
+        setSelectedSlot('');
+      } catch (err: any) {
         console.error('Error al calcular horarios:', err);
+        setAvailableSlots([]);
+        setError(err.message || 'No se pudo consultar la disponibilidad.');
       } finally {
         setLoading(false);
       }
     };
 
-    fetchSlotsAndAppointments();
-  }, [selectedProfessional, selectedDate]);
+    fetchSlots();
+  }, [selectedProfessional, selectedDate, service.id]);
 
-  const calculateSlots = (prof: Professional, booked: Appointment[]) => {
-    const slots: string[] = [];
-    const [startHour, startMin] = prof.work_start_time.split(':').map(Number);
-    const [endHour, endMin] = prof.work_end_time.split(':').map(Number);
-    const duration = service.duration_minutes;
-
-    // Crear objetos de fecha de inicio y fin para calcular iterativamente
-    const current = new Date();
-    current.setHours(startHour, startMin, 0, 0);
-
-    const end = new Date();
-    end.setHours(endHour, endMin, 0, 0);
-
-    while (current.getTime() + duration * 60 * 1000 <= end.getTime()) {
-      const h = String(current.getHours()).padStart(2, '0');
-      const m = String(current.getMinutes()).padStart(2, '0');
-      const slotTime = `${h}:${m}`;
-
-      // Verificar si este intervalo se solapa con una cita agendada
-      const isBooked = booked.some(apt => {
-        const [aptH, aptM] = apt.start_time.split(':').map(Number);
-        const [aptEndH, aptEndM] = apt.end_time.split(':').map(Number);
-
-        const aptStartMs = (aptH * 60 + aptM) * 60 * 1000;
-        const aptEndMs = (aptEndH * 60 + aptEndM) * 60 * 1000;
-        const slotStartMs = (current.getHours() * 60 + current.getMinutes()) * 60 * 1000;
-        const slotEndMs = slotStartMs + duration * 60 * 1000;
-
-        // Hay solapamiento si:
-        return (slotStartMs < aptEndMs && slotEndMs > aptStartMs);
-      });
-
-      if (!isBooked) {
-        slots.push(slotTime);
-      }
-
-      // Avanzar el reloj
-      current.setTime(current.getTime() + duration * 60 * 1000);
+  const handlePayNow = async (appointmentId: string) => {
+    try {
+      setRedirectingToPayment(true);
+      setError('');
+      const { redirectUrl } = await db.preparePayment(appointmentId);
+      // PayPhone exige abrir el formulario en una pestaña completa (no iframe)
+      window.location.href = redirectUrl;
+    } catch (err: any) {
+      setRedirectingToPayment(false);
+      setError(err.message || 'No se pudo iniciar el pago.');
     }
-
-    setAvailableSlots(slots);
-    setSelectedSlot('');
   };
 
   const handleBookingSubmit = async () => {
@@ -139,28 +120,23 @@ export default function BookingCalendar({
       setLoading(true);
       setError('');
 
-      // Calcular hora de finalización
-      const [sh, sm] = selectedSlot.split(':').map(Number);
-      const totalMin = sh * 60 + sm + service.duration_minutes;
-      const eh = String(Math.floor(totalMin / 60)).padStart(2, '0');
-      const em = String(totalMin % 60).padStart(2, '0');
-      const endTime = `${eh}:${em}`;
-
-      await db.createAppointment({
-        business_id: business.id,
-        client_id: currentUser.id,
-        service_id: service.id,
-        professional_id: selectedProfessional.id,
-        appointment_date: selectedDate,
-        start_time: selectedSlot,
-        end_time: endTime,
-        status: 'pending',
-        notes: notes
+      // Reserva transaccional: la base de datos valida el horario y bloquea la doble reserva
+      const appointment = await db.bookAppointment({
+        serviceId: service.id,
+        professionalId: selectedProfessional.id,
+        date: selectedDate,
+        startTime: selectedSlot,
+        notes
       });
 
+      setBookedAppointment(appointment);
       setSuccess(true);
     } catch (err: any) {
       setError(err.message || 'Error al procesar la reserva. Inténtalo de nuevo.');
+      // Refrescar horarios: alguien pudo haber tomado el cupo
+      if (selectedProfessional && selectedDate) {
+        db.getAvailableSlots(selectedProfessional.id, service.id, selectedDate).then(setAvailableSlots).catch(() => undefined);
+      }
     } finally {
       setLoading(false);
     }
@@ -206,15 +182,66 @@ export default function BookingCalendar({
   const daysGrid = getDaysInMonth(currentMonth);
   const weekDays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
+  // Reserva creada pero pendiente de pago: el cupo queda apartado por unos minutos
+  if (success && bookedAppointment?.status === 'awaiting_payment') {
+    const expires = bookedAppointment.payment_expires_at ? new Date(bookedAppointment.payment_expires_at) : null;
+    return (
+      <div className="bg-[#1c2128] rounded-xl border border-[#2d333b] shadow-2xl p-8 text-center max-w-lg mx-auto" id="booking-payment-box">
+        <div className="bg-sky-500/10 text-sky-300 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 border border-sky-500/20">
+          <CreditCard className="w-8 h-8" />
+        </div>
+        <h3 className="font-display italic font-bold text-2xl text-[#c5a059]">Completa tu pago para confirmar</h3>
+        <p className="text-[#e2e8f0]/80 text-sm mt-3 leading-relaxed">
+          Apartamos tu cita de <strong>{service.name}</strong> el <strong>{selectedDate}</strong> a las <strong>{selectedSlot}</strong>.
+        </p>
+        <div className="mt-4 bg-[#0f1115] border border-[#2d333b] rounded-lg p-4 text-left space-y-1.5">
+          <div className="flex justify-between text-xs text-[#e2e8f0]/60">
+            <span>Valor del servicio</span><span className="font-mono">{money(bookedAppointment.price_at_booking)}</span>
+          </div>
+          <div className="flex justify-between text-sm font-bold text-[#e2e8f0]">
+            <span>{Number(bookedAppointment.amount_due) < Number(bookedAppointment.price_at_booking) ? 'Abono a pagar ahora' : 'Total a pagar ahora'}</span>
+            <span className="font-mono text-[#c5a059]">{money(bookedAppointment.amount_due)}</span>
+          </div>
+          {expires && (
+            <p className="text-[10px] text-amber-300/80 pt-1">
+              Tienes hasta las {expires.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })} para pagar; luego el horario se libera.
+            </p>
+          )}
+        </div>
+        {error && (
+          <p className="mt-3 text-xs text-red-400 bg-red-950/20 border border-red-900/40 rounded-lg p-2.5">{error}</p>
+        )}
+        <button
+          onClick={() => handlePayNow(bookedAppointment.id)}
+          disabled={redirectingToPayment}
+          className="mt-6 w-full bg-[#c5a059] hover:bg-[#b08d4a] disabled:opacity-60 text-[#0f1115] font-bold uppercase tracking-wider text-xs py-3 rounded-lg transition-colors flex items-center justify-center gap-2"
+          id="pay-now-btn"
+        >
+          <ShieldCheck className="w-4 h-4" />
+          <span>{redirectingToPayment ? 'Abriendo PayPhone…' : 'Pagar con PayPhone'}</span>
+        </button>
+        <button
+          onClick={() => { setSuccess(false); onSuccess(); }}
+          className="mt-2 w-full text-[#e2e8f0]/60 hover:text-[#e2e8f0] text-xs py-2"
+        >
+          Pagar más tarde desde "Mis Reservas"
+        </button>
+      </div>
+    );
+  }
+
   if (success) {
     return (
       <div className="bg-[#1c2128] rounded-xl border border-[#2d333b] shadow-2xl p-8 text-center max-w-lg mx-auto" id="booking-success-box">
         <div className="bg-emerald-500/10 text-emerald-400 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 border border-emerald-500/20">
           <Check className="w-8 h-8" />
         </div>
-        <h3 className="font-display italic font-bold text-2xl text-[#c5a059]">¡Cita Solicitada con Éxito!</h3>
+        <h3 className="font-display italic font-bold text-2xl text-[#c5a059]">
+          {bookedAppointment?.status === 'pending' ? '¡Cita Solicitada!' : '¡Cita Confirmada!'}
+        </h3>
         <p className="text-[#e2e8f0]/80 text-sm mt-3 leading-relaxed">
           Se ha agendado tu cita de <strong>{service.name}</strong> para el día <strong>{selectedDate}</strong> a las <strong>{selectedSlot}</strong>.
+          {bookedAppointment?.status === 'pending' && ' El negocio la confirmará en breve.'}
         </p>
         <p className="text-[#e2e8f0]/60 text-xs mt-2 bg-[#0f1115] border border-[#2d333b] p-3 rounded-lg leading-relaxed">
           📧 Se ha enviado una notificación automática de confirmación por correo electrónico tanto a ti como al administrador del negocio para su sincronización de calendario.
@@ -241,6 +268,14 @@ export default function BookingCalendar({
           <span className="block text-[9px] uppercase font-bold tracking-widest text-[#c5a059]">Paso Final</span>
           <h3 className="font-display italic font-bold text-lg leading-tight text-[#e2e8f0]">{service.name}</h3>
           <span className="text-[#e2e8f0]/60 text-xs">{service.duration_minutes} minutos • ${service.price}</span>
+          {paymentMode !== 'none' && (
+            <span className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-sky-300">
+              <CreditCard className="w-3 h-3" />
+              {paymentMode === 'full'
+                ? `Pago en línea al reservar (${money(upfrontAmount)})`
+                : `Abono en línea de ${money(upfrontAmount)} al reservar`}
+            </span>
+          )}
         </div>
         <div className="bg-[#1c2128] border border-[#2d333b] px-3 py-1.5 rounded-lg text-right">
           <span className="block text-[8px] text-[#e2e8f0]/40 font-mono uppercase font-bold">VALOR</span>
@@ -358,7 +393,9 @@ export default function BookingCalendar({
                     if (dayOfWeek === 0) dayOfWeek = 7;
 
                     const worksThisDay = selectedProfessional.work_days.includes(dayOfWeek);
-                    const isEnabled = !isPast && isCurrentMonth && worksThisDay;
+                    const maxDate = new Date(today);
+                    maxDate.setDate(maxDate.getDate() + (business.max_advance_days ?? 60));
+                    const isEnabled = !isPast && isCurrentMonth && worksThisDay && date <= maxDate;
 
                     // Formato para comparar "YYYY-MM-DD" en UTC/Local exacto
                     const offset = date.getTimezoneOffset();
@@ -486,7 +523,7 @@ export default function BookingCalendar({
                 id="booking-confirm-btn"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#0f1115] animate-pulse" />
-                <span>Confirmar Reserva</span>
+                <span>{loading ? 'Reservando…' : paymentMode !== 'none' ? 'Reservar y pagar' : 'Confirmar Reserva'}</span>
               </button>
             ) : (
               <button

@@ -1,0 +1,71 @@
+import type { AppointmentPaymentStatus, AppointmentStatus } from '../types';
+
+export const STATUS_LABELS: Record<string, string> = {
+  pending: 'Pendiente',
+  awaiting_payment: 'Pendiente de pago',
+  reserved: 'Confirmada',
+  confirmed: 'Confirmada',
+  attended: 'Atendida',
+  completed: 'Atendida',
+  cancelled: 'Cancelada',
+  no_show: 'No asistió',
+  expired: 'Expirada',
+};
+
+export const STATUS_STYLES: Record<string, string> = {
+  pending: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
+  awaiting_payment: 'bg-sky-500/10 text-sky-300 border-sky-500/30',
+  reserved: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
+  confirmed: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
+  attended: 'bg-[#c5a059]/10 text-[#c5a059] border-[#c5a059]/30',
+  completed: 'bg-[#c5a059]/10 text-[#c5a059] border-[#c5a059]/30',
+  cancelled: 'bg-red-500/10 text-red-300 border-red-500/30',
+  no_show: 'bg-orange-500/10 text-orange-300 border-orange-500/30',
+  expired: 'bg-slate-500/10 text-slate-400 border-slate-500/30',
+};
+
+export const PAYMENT_STATUS_LABELS: Record<AppointmentPaymentStatus, string> = {
+  not_required: 'Pago en el local',
+  pending: 'Pago pendiente',
+  deposit_paid: 'Abono pagado',
+  paid: 'Pagado',
+  refunded: 'Reembolsado',
+  failed: 'Pago fallido',
+};
+
+export const statusLabel = (status: AppointmentStatus | string) => STATUS_LABELS[status] || status;
+
+export const money = (value: number | string | null | undefined) =>
+  `$${Number(value || 0).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Fecha local en formato YYYY-MM-DD (sin desfase UTC). */
+export const toLocalDateString = (date: Date) => {
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
+};
+
+export const addDays = (date: Date, days: number) => {
+  const copy = new Date(date);
+  copy.setDate(copy.getDate() + days);
+  return copy;
+};
+
+export const formatDateLong = (isoDate: string) => {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' });
+};
+
+/** Variación porcentual entre dos valores (null si no hay base de comparación). */
+export const percentChange = (current: number, previous: number): number | null => {
+  if (!previous) return current ? null : 0;
+  return ((current - previous) / previous) * 100;
+};
+
+export const slugify = (value: string) =>
+  value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
