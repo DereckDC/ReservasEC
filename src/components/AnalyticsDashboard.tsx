@@ -9,6 +9,10 @@ import { BusinessMetrics, Professional, Service } from '../types';
 
 interface AnalyticsDashboardProps {
   businessId: string;
+  /** Sucursal a analizar (vacío = todas) */
+  branchId?: string;
+  /** Mostrar la comparativa entre sucursales */
+  showBranchBreakdown?: boolean;
   services: Service[];
   professionals: Professional[];
 }
@@ -90,7 +94,7 @@ function downloadCsv(filename: string, rows: (string | number)[][]) {
   URL.revokeObjectURL(url);
 }
 
-export default function AnalyticsDashboard({ businessId, services, professionals }: AnalyticsDashboardProps) {
+export default function AnalyticsDashboard({ businessId, branchId, showBranchBreakdown, services, professionals }: AnalyticsDashboardProps) {
   const [preset, setPreset] = useState<Preset>('30d');
   const [range, setRange] = useState(rangeFor('30d'));
   const [professionalId, setProfessionalId] = useState('');
@@ -107,6 +111,7 @@ export default function AnalyticsDashboard({ businessId, services, professionals
       const data = await db.getBusinessMetrics(businessId, range.from, range.to, {
         professionalId: professionalId || undefined,
         serviceId: serviceId || undefined,
+        branchId: branchId || undefined,
       });
       setMetrics(data);
     } catch (err: any) {
@@ -118,7 +123,7 @@ export default function AnalyticsDashboard({ businessId, services, professionals
 
   useEffect(() => {
     load();
-  }, [businessId, range.from, range.to, professionalId, serviceId]);
+  }, [businessId, branchId, range.from, range.to, professionalId, serviceId]);
 
   const applyPreset = (p: Preset) => {
     setPreset(p);
@@ -152,6 +157,9 @@ export default function AnalyticsDashboard({ businessId, services, professionals
       ['Fecha', 'Citas', 'Atendidas', 'Canceladas', 'Ingresos atendidos'],
       ...metrics.daily.map((d) => [d.date, d.appointments, d.attended, d.cancelled, d.revenue]),
       [],
+      ...((metrics.by_branch || []).length
+        ? [['Sucursal', 'Citas', 'Atendidas', 'Ingresos'], ...(metrics.by_branch || []).map((b) => [b.name, b.count, b.attended, b.revenue]), []]
+        : []),
       ['Servicio', 'Citas', 'Atendidas', 'Ingresos'],
       ...metrics.by_service.map((s) => [s.name, s.count, s.attended, s.revenue]),
       [],
@@ -291,6 +299,27 @@ export default function AnalyticsDashboard({ businessId, services, professionals
                 </ResponsiveContainer>
               </div>
             </Panel>
+
+            {showBranchBreakdown && (metrics.by_branch || []).length > 0 && (
+              <Panel title="Rendimiento por sucursal" subtitle="Citas (sin canceladas) e ingresos de citas atendidas">
+                <ul className="space-y-2.5">
+                  {(metrics.by_branch || []).map((b) => {
+                    const max = Math.max(1, ...(metrics.by_branch || []).map((x) => x.count));
+                    return (
+                      <li key={b.id} className="text-xs">
+                        <div className="flex justify-between gap-2 text-[#e2e8f0]/80">
+                          <span className="truncate">{b.name}</span>
+                          <span className="font-mono shrink-0">{b.count} citas · {money(b.revenue)}</span>
+                        </div>
+                        <div className="mt-1 h-2 bg-[#0f1115] rounded-full overflow-hidden">
+                          <div className="h-full rounded-full" style={{ width: `${(b.count / max) * 100}%`, background: INK }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Panel>
+            )}
 
             <Panel title="Servicios más reservados">
               {metrics.by_service.length === 0 ? (

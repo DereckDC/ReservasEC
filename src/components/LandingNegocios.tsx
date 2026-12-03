@@ -2,12 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowRight, BarChart3, BellRing, CalendarCheck, CalendarClock, Check, ChevronDown, CreditCard, Globe2,
-  Loader2, MessageCircle, ShieldCheck, Sparkles, Users, X, ClipboardList, Smartphone,
+  Loader2, MessageCircle, ShieldCheck, Sparkles, Users, X, ClipboardList, Building2, Receipt,
 } from 'lucide-react';
 import { db } from '../lib/db';
 import { slugify } from '../lib/format';
 import { Category, Profile } from '../types';
-import { FAQS, INDUSTRIES, PLANS, WHATSAPP_SALES } from '../content/landing';
+import { ENTERPRISE_NOTE, FAQS, INDUSTRIES, PLANS, TRIAL_DAYS, WHATSAPP_SALES } from '../content/landing';
 
 interface LandingNegociosProps {
   currentUser: Profile | null;
@@ -21,14 +21,14 @@ interface LandingNegociosProps {
 // Contenido editable de la landing (planes, contacto)
 // ---------------------------------------------------------------------------
 const FEATURES = [
-  { icon: Globe2, title: 'Tu página de reservas', text: 'Un enlace propio (agendaec/tu-negocio) con tus servicios, fotos, ubicación y reseñas verificadas.' },
-  { icon: CalendarClock, title: 'Agenda sin choques', text: 'La disponibilidad se calcula sola con horarios, descansos y feriados. Es imposible que dos clientes tomen el mismo turno.' },
+  { icon: Globe2, title: 'Tu página de reservas', text: 'Un enlace propio con tus servicios, fotos, ubicación y reseñas verificadas, y una página para cada sucursal.' },
+  { icon: CalendarClock, title: 'Agenda sin choques', text: 'La disponibilidad se calcula sola con horarios, descansos y feriados. Ni siquiera entre sucursales se cruzan los turnos.' },
   { icon: CreditCard, title: 'Cobros con PayPhone', text: 'Pide un abono o el pago total al reservar. Tarjeta o app PayPhone, con el dinero directo a tu cuenta.' },
-  { icon: BellRing, title: 'Avisos automáticos', text: 'Tú y tu cliente reciben confirmaciones y cambios por correo, sin que tengas que escribir un solo mensaje.' },
-  { icon: BarChart3, title: 'Métricas que sirven', text: 'Ingresos, ocupación de agenda, inasistencias, horas pico y rendimiento de cada profesional.' },
-  { icon: Users, title: 'Tu equipo, ordenado', text: 'Cada profesional ve solo su agenda. Tú controlas servicios, horarios y permisos.' },
+  { icon: Receipt, title: 'Facturación SRI', text: 'Factura electrónica de cada cita enviada al SRI y tu declaración de IVA lista para presentar.' },
+  { icon: Building2, title: 'Varias sucursales', text: 'Cada sucursal con su dirección, servicios, precios, horarios y numeración de facturas propia.' },
+  { icon: BarChart3, title: 'Métricas que sirven', text: 'Ingresos, ocupación, inasistencias y horas pico, por profesional y comparando tus sucursales.' },
+  { icon: Users, title: 'Tu equipo, ordenado', text: 'Profesionales con horarios en una o varias sucursales, administradores por sucursal y avisos automáticos por correo.' },
   { icon: ClipboardList, title: 'Fichas de clientes', text: 'Historial de cada atención con notas y tratamientos, exportable en PDF.' },
-  { icon: Smartphone, title: 'Funciona en el celular', text: 'Tus clientes reservan en segundos desde cualquier dispositivo, a cualquier hora.' },
 ];
 
 const fadeUp = {
@@ -47,7 +47,7 @@ const inputClass =
 function ProductPreview() {
   const slots = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30'];
   return (
-    <div className="relative" aria-hidden>
+    <div className="relative sm:pb-16 sm:pl-6 lg:pl-0" aria-hidden>
       <div className="absolute -inset-6 bg-[#c5a059]/10 blur-3xl rounded-full" />
       <div className="relative bg-[#1c2128] border border-[#2d333b] rounded-2xl shadow-2xl p-5 space-y-4">
         <div className="flex items-center gap-3">
@@ -84,9 +84,9 @@ function ProductPreview() {
         </div>
       </div>
 
-      <div className="hidden sm:block absolute -bottom-24 -left-8 w-56 bg-[#1c2128] border border-[#2d333b] rounded-2xl shadow-2xl p-4">
+      <div className="hidden sm:block absolute bottom-0 left-0 lg:-left-8 w-52 bg-[#1c2128] border border-[#2d333b] rounded-2xl shadow-2xl p-4">
         <p className="text-[10px] font-bold uppercase tracking-wider text-[#e2e8f0]/40">Ingresos del mes</p>
-        <p className="font-mono font-bold text-lg text-[#e2e8f0] mt-1">$2.480,00</p>
+        <p className="font-mono font-bold text-lg text-[#e2e8f0] mt-1 whitespace-nowrap">$2.480,00</p>
         <div className="flex items-end gap-1 h-10 mt-2">
           {[30, 45, 38, 60, 52, 75, 68].map((h, i) => (
             <span key={i} className="flex-1 rounded-t bg-[#c5a059]" style={{ height: `${h}%`, opacity: 0.5 + i * 0.07 }} />
@@ -94,7 +94,7 @@ function ProductPreview() {
         </div>
       </div>
 
-      <div className="hidden sm:flex absolute -top-6 -right-6 items-center gap-2 bg-[#1c2128] border border-[#2d333b] rounded-xl shadow-xl px-3 py-2">
+      <div className="hidden sm:flex absolute -top-5 right-2 lg:-right-6 items-center gap-2 bg-[#1c2128] border border-[#2d333b] rounded-xl shadow-xl px-3 py-2">
         <CalendarCheck className="w-4 h-4 text-emerald-400" />
         <span className="text-[11px] font-semibold text-[#e2e8f0]">Nueva reserva · 10:00</span>
       </div>
@@ -292,7 +292,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
 
   const scrollToContact = () => document.getElementById('contacto')?.scrollIntoView({ behavior: 'smooth' });
 
-  const primaryCta = useMemo(() => (hasBusiness ? 'Ir a mi panel' : 'Crear mi negocio gratis'), [hasBusiness]);
+  const primaryCta = useMemo(() => (hasBusiness ? 'Ir a mi panel' : `Probar ${TRIAL_DAYS} días gratis`), [hasBusiness]);
 
   return (
     <div className="text-[#e2e8f0] bg-[#0f1115] overflow-x-hidden" id="landing-negocios">
@@ -307,8 +307,8 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
               Tu agenda llena, <span className="italic text-[#c5a059]">sin perseguir clientes</span> por WhatsApp.
             </h1>
             <p className="text-base sm:text-lg text-[#e2e8f0]/70 max-w-xl leading-relaxed">
-              Tus clientes reservan solos las 24 horas, pagan el abono con PayPhone y tú ves en tiempo real cuánto estás ganando.
-              Menos inasistencias, cero choques de horario.
+              Tus clientes reservan solos las 24 horas, pagan el abono con PayPhone y tú ves en tiempo real cuánto gana cada sucursal.
+              Facturas al SRI sin esfuerzo, menos inasistencias y cero choques de horario.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <button
@@ -326,7 +326,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
               </button>
             </div>
             <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#e2e8f0]/60">
-              {['Sin tarjeta de crédito', 'Listo en minutos', 'Soporte por WhatsApp'].map((t) => (
+              {[`${TRIAL_DAYS} días gratis, sin tarjeta`, 'Listo en minutos', 'Soporte por WhatsApp'].map((t) => (
                 <li key={t} className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[#c5a059]" />{t}</li>
               ))}
             </ul>
@@ -376,7 +376,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28">
           <motion.div {...fadeUp} className="text-center max-w-2xl mx-auto">
             <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">Todo lo que tu negocio necesita, en un solo lugar</h2>
-            <p className="text-[#e2e8f0]/60 mt-3">Sin instalar nada. Funciona en computadora, tablet y celular.</p>
+            <p className="text-[#e2e8f0]/60 mt-3">Sin instalar nada. Funciona en computadora, tablet y celular, para un local o para toda tu cadena.</p>
           </motion.div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-14">
             {FEATURES.map(({ icon: Icon, title, text }) => (
@@ -434,8 +434,8 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
           <motion.h2 {...fadeUp} className="font-display font-bold text-3xl sm:text-4xl tracking-tight">Empieza hoy en 3 pasos</motion.h2>
           <div className="grid md:grid-cols-3 gap-6 mt-12 text-left">
             {[
-              { n: '01', t: 'Crea tu negocio', d: 'Nombre, dirección y tu enlace de reservas.' },
-              { n: '02', t: 'Agrega servicios y equipo', d: 'Precios, duración, horarios y descansos de cada profesional.' },
+              { n: '01', t: 'Crea tu negocio', d: 'Nombre, dirección y tu enlace de reservas. Si tienes más locales, agrega tus sucursales.' },
+              { n: '02', t: 'Agrega servicios y equipo', d: 'Precios, duración y el horario de cada profesional en cada sucursal.' },
               { n: '03', t: 'Comparte tu enlace', d: 'En Instagram, WhatsApp o Google Maps y empieza a recibir reservas.' },
             ].map(({ n, t, d }) => (
               <motion.div key={n} {...fadeUp} className="space-y-2">
@@ -455,7 +455,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28" id="planes">
         <motion.div {...fadeUp} className="text-center max-w-2xl mx-auto">
           <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">Planes simples, sin letra pequeña</h2>
-          <p className="text-[#e2e8f0]/60 mt-3">Empieza gratis y crece cuando lo necesites. Precios en USD.</p>
+          <p className="text-[#e2e8f0]/60 mt-3">{TRIAL_DAYS} días de prueba con todo el plan Profesional, sin tarjeta. Precios en USD + IVA.</p>
         </motion.div>
         <div className="grid md:grid-cols-3 gap-5 mt-14 items-stretch">
           {PLANS.map((plan) => (
@@ -477,6 +477,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
                 <span className="font-display font-bold text-4xl">${plan.price}</span>
                 <span className="text-sm text-[#e2e8f0]/50 ml-1">{plan.period}</span>
               </p>
+              <p className="text-[11px] text-[#e2e8f0]/50 mt-1">o ${plan.annual} al año (2 meses gratis)</p>
               <ul className="mt-6 space-y-2.5 flex-1">
                 {plan.features.map((f) => (
                   <li key={f} className="flex items-start gap-2 text-sm text-[#e2e8f0]/80">
@@ -485,16 +486,20 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
                 ))}
               </ul>
               <button
-                onClick={plan.id === 'premium' ? scrollToContact : startOnboarding}
+                onClick={startOnboarding}
                 className={`mt-8 w-full font-bold text-sm py-3.5 rounded-xl transition-colors ${
                   plan.highlight ? 'bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115]' : 'border border-[#2d333b] hover:border-[#c5a059]/50 text-[#e2e8f0]'
                 }`}
               >
-                {hasBusiness && plan.id !== 'premium' ? 'Ir a mi panel' : plan.cta}
+                {hasBusiness ? 'Ir a mi panel' : plan.cta}
               </button>
             </motion.div>
           ))}
         </div>
+        <p className="text-center text-sm text-[#e2e8f0]/60 mt-8">
+          {ENTERPRISE_NOTE}{' '}
+          <button onClick={scrollToContact} className="text-[#c5a059] font-bold hover:underline">Contáctanos</button>
+        </p>
       </section>
 
       {/* FAQ */}

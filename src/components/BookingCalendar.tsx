@@ -3,23 +3,29 @@ import {
   Calendar as CalendarIcon, Clock, Check, AlertCircle, Sparkles, User, FileText, ChevronLeft, ChevronRight, CreditCard, ShieldCheck
 } from 'lucide-react';
 import { db } from '../lib/db';
-import { money } from '../lib/format';
-import { Business, Service, Professional, Appointment, Profile } from '../types';
+import { money, NO_REFUND_NOTICE } from '../lib/format';
+import { Branch, Business, Service, Professional, ProfessionalSchedule, Appointment, Profile } from '../types';
 
 interface BookingCalendarProps {
   business: Business;
+  /** Sucursal donde se reserva (cada sucursal tiene su horario por profesional) */
+  branch: Branch | null;
+  /** Horarios de todos los profesionales del negocio */
+  schedules: ProfessionalSchedule[];
   service: Service;
   currentUser: Profile | null;
   onSuccess: () => void;
   onRequireAuth: () => void;
 }
 
-export default function BookingCalendar({ 
-  business, 
-  service, 
-  currentUser, 
-  onSuccess, 
-  onRequireAuth 
+export default function BookingCalendar({
+  business,
+  branch,
+  schedules,
+  service,
+  currentUser,
+  onSuccess,
+  onRequireAuth
 }: BookingCalendarProps) {
   const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [selectedProfessional, setSelectedProfessional] = useState<Professional | null>(null);
@@ -38,12 +44,20 @@ export default function BookingCalendar({
     db.businessAcceptsOnlinePayments(business.id).then(setAcceptsOnlinePayments);
   }, [business.id]);
 
-  const paymentMode = acceptsOnlinePayments && Number(service.price) > 0 ? service.payment_mode || 'none' : 'none';
+  // El personal del negocio registra citas sin cobro en línea (la base de datos las marca como manuales)
+  const isStaffBooking = Boolean(
+    currentUser &&
+      (currentUser.role === 'superadmin' ||
+        (currentUser.business_id === business.id &&
+          (currentUser.role === 'admin' || (currentUser.role === 'branch_admin' && currentUser.branch_id === branch?.id))))
+  );
+  const paymentMode =
+    !isStaffBooking && acceptsOnlinePayments && Number(service.price) > 0 ? service.payment_mode || 'none' : 'none';
   const upfrontAmount =
     paymentMode === 'full'
       ? Number(service.price)
       : paymentMode === 'deposit'
-        ? Math.max(Math.round(Number(service.price) * (service.deposit_percent || 30)) / 100, 0.01)
+        ? Math.max(Math.round(Number(service.price) * (service.deposit_percent || 50)) / 100, 0.01)
         : 0;
 
   // Navegación del minicalendario interactivo
@@ -53,8 +67,13 @@ export default function BookingCalendar({
     const loadProfessionals = async () => {
       try {
         const data = await db.getProfessionals(business.id);
-        // Filtrar profesionales para mostrar solo aquellos vinculados a este servicio
-        const filtered = data.filter(p => p.service_ids && p.service_ids.includes(service.id));
+        // Profesionales que hacen este servicio y atienden en la sucursal elegida
+        const filtered = data.filter(
+          (p) =>
+            p.is_active !== false &&
+            p.service_ids?.includes(service.id) &&
+            schedules.some((sch) => sch.professional_id === p.id && sch.branch_id === branch?.id)
+        );
         setProfessionals(filtered);
         if (filtered.length > 0) {
           setSelectedProfessional(filtered[0]);
@@ -66,7 +85,7 @@ export default function BookingCalendar({
       }
     };
     loadProfessionals();
-  }, [business.id, service.id]);
+  }, [business.id, service.id, branch?.id, schedules]);
 
   useEffect(() => {
     if (!selectedProfessional || !selectedDate) return;
@@ -77,7 +96,7 @@ export default function BookingCalendar({
       try {
         setLoading(true);
         setError('');
-        const slots = await db.getAvailableSlots(selectedProfessional.id, service.id, selectedDate);
+        const slots = await db.getAvailableSlots(selectedProfessional.id, service.id, selectedDate, branch!.id);
         setAvailableSlots(slots);
         setSelectedSlot('');
       } catch (err: any) {
@@ -123,6 +142,7 @@ export default function BookingCalendar({
       // Reserva transaccional: la base de datos valida el horario y bloquea la doble reserva
       const appointment = await db.bookAppointment({
         serviceId: service.id,
+        branchId: branch!.id,
         professionalId: selectedProfessional.id,
         date: selectedDate,
         startTime: selectedSlot,
@@ -135,7 +155,7 @@ export default function BookingCalendar({
       setError(err.message || 'Error al procesar la reserva. Inténtalo de nuevo.');
       // Refrescar horarios: alguien pudo haber tomado el cupo
       if (selectedProfessional && selectedDate) {
-        db.getAvailableSlots(selectedProfessional.id, service.id, selectedDate).then(setAvailableSlots).catch(() => undefined);
+        db.getAvailableSlots(selectedProfessional.id, service.id, selectedDate, branch!.id).then(setAvailableSlots).catch(() => undefined);
       }
     } finally {
       setLoading(false);
@@ -148,9 +168,9 @@ export default function BookingCalendar({
     const month = date.getMonth();
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
-    
+
     const days: Date[] = [];
-    
+
     // Rellenar días del mes anterior para cuadrar la cuadrícula (Lunes a Domingo)
     let startOffset = firstDay.getDay() - 1; // 0 = Lunes, 6 = Domingo
     if (startOffset < 0) startOffset = 6;
@@ -202,12 +222,19 @@ export default function BookingCalendar({
             <span>{Number(bookedAppointment.amount_due) < Number(bookedAppointment.price_at_booking) ? 'Abono a pagar ahora' : 'Total a pagar ahora'}</span>
             <span className="font-mono text-[#c5a059]">{money(bookedAppointment.amount_due)}</span>
           </div>
+          {Number(bookedAppointment.amount_due) < Number(bookedAppointment.price_at_booking) && (
+            <div className="flex justify-between text-xs text-[#e2e8f0]/60">
+              <span>Saldo a pagar en el local (o en línea desde "Mis Reservas")</span>
+              <span className="font-mono">{money(Number(bookedAppointment.price_at_booking) - Number(bookedAppointment.amount_due))}</span>
+            </div>
+          )}
           {expires && (
             <p className="text-[10px] text-amber-300/80 pt-1">
               Tienes hasta las {expires.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })} para pagar; luego el horario se libera.
             </p>
           )}
         </div>
+        <p className="mt-3 text-[11px] text-[#e2e8f0]/60">{NO_REFUND_NOTICE}</p>
         {error && (
           <p className="mt-3 text-xs text-red-400 bg-red-950/20 border border-red-900/40 rounded-lg p-2.5">{error}</p>
         )}
@@ -264,7 +291,7 @@ export default function BookingCalendar({
     <div className="bg-[#1c2128] rounded-xl border border-[#2d333b] shadow-2xl overflow-hidden" id="booking-wizard">
       {/* Cabecera del Servicio */}
       <div className="bg-[#0f1115] border-b border-[#2d333b] p-5 flex justify-between items-center">
-        <div>
+        <div>
           <h3 className="font-display italic font-bold text-lg leading-tight text-[#e2e8f0]">{service.name}</h3>
           <span className="text-[#e2e8f0]/60 text-xs">{service.duration_minutes} minutos • ${service.price}</span>
           {paymentMode !== 'none' && (
@@ -272,7 +299,15 @@ export default function BookingCalendar({
               <CreditCard className="w-3 h-3" />
               {paymentMode === 'full'
                 ? `Pago en línea al reservar (${money(upfrontAmount)})`
-                : `Abono en línea de ${money(upfrontAmount)} al reservar`}
+                : `Abono en línea de ${money(upfrontAmount)} al reservar; el saldo se paga en el local`}
+            </span>
+          )}
+          {paymentMode !== 'none' && (
+            <span className="block mt-0.5 text-[10px] text-[#e2e8f0]/50">{NO_REFUND_NOTICE}</span>
+          )}
+          {isStaffBooking && (
+            <span className="mt-1 block text-[10px] font-semibold text-amber-300">
+              Estás reservando como personal del negocio: la cita se registra sin cobro en línea.
             </span>
           )}
         </div>
@@ -293,8 +328,10 @@ export default function BookingCalendar({
             {professionals.map((prof) => {
               const isSelected = selectedProfessional?.id === prof.id;
               // Formatear días de trabajo de forma legible
-              const daysName = prof.work_days.map(d => weekDays[d-1]).join(', ');
-              
+              const profSchedule = schedules.filter((sch) => sch.professional_id === prof.id && sch.branch_id === branch?.id);
+              const daysName = profSchedule.map((sch) => weekDays[sch.weekday - 1]).join(', ');
+              const hours = Array.from(new Set(profSchedule.map((sch) => `${sch.start_time} - ${sch.end_time}`))).join(' / ');
+
               return (
                 <button
                   type="button"
@@ -305,14 +342,14 @@ export default function BookingCalendar({
                     setSelectedSlot('');
                   }}
                   className={`flex items-start gap-3 p-3 rounded-lg border text-left transition-all ${
-                    isSelected 
-                      ? 'bg-[#c5a059] border-[#c5a059] text-[#0f1115] shadow-lg scale-[1.01]' 
+                    isSelected
+                      ? 'bg-[#c5a059] border-[#c5a059] text-[#0f1115] shadow-lg scale-[1.01]'
                       : 'bg-[#0f1115] border-[#2d333b] text-[#e2e8f0] hover:border-[#c5a059]/40 hover:bg-white/5'
                   }`}
                 >
-                  <img 
-                    src={prof.avatar_url || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=80&fit=crop"} 
-                    alt={prof.name} 
+                  <img
+                    src={prof.avatar_url || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=80&fit=crop"}
+                    alt={prof.name}
                     className="w-10 h-10 rounded-full object-cover border border-[#2d333b]"
                     referrerPolicy="no-referrer"
                   />
@@ -320,7 +357,7 @@ export default function BookingCalendar({
                     <span className="font-bold text-xs block truncate">{prof.name}</span>
                     <span className={`text-[10px] block truncate ${isSelected ? 'text-[#0f1115]/80' : 'text-[#e2e8f0]/60'}`}>{prof.specialty}</span>
                     <span className={`text-[9px] block mt-1 font-medium ${isSelected ? 'text-[#0f1115]/60' : 'text-[#e2e8f0]/40'}`}>
-                      📅 {daysName} ({prof.work_start_time} - {prof.work_end_time})
+                      📅 {daysName} ({hours})
                     </span>
                   </div>
                 </button>
@@ -353,15 +390,15 @@ export default function BookingCalendar({
                   {formatMonthYear(currentMonth)}
                 </span>
                 <div className="flex gap-1">
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={handlePrevMonth}
                     className="p-1.5 rounded bg-[#0f1115] border border-[#2d333b] hover:bg-white/5 text-[#e2e8f0]/70 transition-colors"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={handleNextMonth}
                     className="p-1.5 rounded bg-[#0f1115] border border-[#2d333b] hover:bg-white/5 text-[#e2e8f0]/70 transition-colors"
                   >
@@ -377,21 +414,23 @@ export default function BookingCalendar({
                     <span key={day} className="text-[10px] font-bold text-[#e2e8f0]/40 uppercase py-1">{day}</span>
                   ))}
                 </div>
-                
+
                 <div className="grid grid-cols-7 gap-1">
                   {daysGrid.map((date, idx) => {
                     const today = new Date();
                     today.setHours(0,0,0,0);
-                    
+
                     const isPast = date < today;
                     const isCurrentMonth = date.getMonth() === currentMonth.getMonth();
-                    
+
                     // Supabase almacena el día de la semana (1 = Lunes, 7 = Domingo)
                     // JavaScript getDay() devuelve (0 = Domingo, 1 = Lunes, etc.)
                     let dayOfWeek = date.getDay();
                     if (dayOfWeek === 0) dayOfWeek = 7;
 
-                    const worksThisDay = selectedProfessional.work_days.includes(dayOfWeek);
+                    const worksThisDay = schedules.some(
+                      (sch) => sch.professional_id === selectedProfessional.id && sch.branch_id === branch?.id && sch.weekday === dayOfWeek
+                    );
                     const maxDate = new Date(today);
                     maxDate.setDate(maxDate.getDate() + (business.max_advance_days ?? 60));
                     const isEnabled = !isPast && isCurrentMonth && worksThisDay && date <= maxDate;
@@ -411,10 +450,10 @@ export default function BookingCalendar({
                           setSelectedSlot('');
                         }}
                         className={`aspect-square text-xs font-semibold rounded-lg flex flex-col items-center justify-center transition-all ${
-                          !isCurrentMonth 
-                            ? 'text-[#e2e8f0]/20' 
+                          !isCurrentMonth
+                            ? 'text-[#e2e8f0]/20'
                             : !isEnabled
-                            ? 'text-[#e2e8f0]/20 bg-transparent cursor-not-allowed line-through' 
+                            ? 'text-[#e2e8f0]/20 bg-transparent cursor-not-allowed line-through'
                             : isSelected
                             ? 'bg-[#c5a059] text-[#0f1115] font-bold shadow-md'
                             : 'bg-[#1c2128] border border-[#2d333b] text-[#e2e8f0] hover:bg-white/5'
@@ -512,7 +551,7 @@ export default function BookingCalendar({
                 📅 {selectedDate} a las {selectedSlot} • {selectedProfessional?.name}
               </span>
             </div>
-            
+
             {currentUser ? (
               <button
                 type="button"
@@ -522,7 +561,7 @@ export default function BookingCalendar({
                 id="booking-confirm-btn"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#0f1115] animate-pulse" />
-                <span>{loading ? 'Reservando…' : paymentMode !== 'none' ? 'Reservar y pagar' : 'Confirmar Reserva'}</span>
+                <span>{loading ? 'Reservando…' : isStaffBooking ? 'Registrar cita' : paymentMode === 'deposit' ? 'Reservar y abonar' : paymentMode !== 'none' ? 'Reservar y pagar' : 'Confirmar Reserva'}</span>
               </button>
             ) : (
               <button

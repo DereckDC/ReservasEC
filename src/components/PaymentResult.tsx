@@ -9,9 +9,11 @@ interface PaymentResultProps {
 }
 
 /**
- * Página de retorno de PayPhone (/pago/resultado?id=...&clientTransactionId=...).
+ * Página de retorno de PayPhone (/pago/respuesta?id=...&clientTransactionId=...).
  * Confirma la transacción en el servidor de inmediato (PayPhone reversa si no se confirma en 5 minutos).
  */
+const LAST_PAYMENT_KEY = 'agendaec:last-payment';
+
 export default function PaymentResult({ onNavigate }: PaymentResultProps) {
   const [payment, setPayment] = useState<PaymentSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,9 +24,17 @@ export default function PaymentResult({ onNavigate }: PaymentResultProps) {
     started.current = true;
 
     const params = new URLSearchParams(window.location.search);
-    const clientTransactionId = params.get('clientTransactionId') || params.get('clientTxId');
-    const id = params.get('id');
-    const cancelled = params.get('cancelado') === '1';
+    // Al recargar la página la URL ya no trae los parámetros: se usa la última referencia de esta pestaña
+    let saved: { clientTransactionId?: string; id?: string | null; cancelled?: boolean } = {};
+    try {
+      saved = JSON.parse(sessionStorage.getItem(LAST_PAYMENT_KEY) || '{}');
+    } catch {
+      saved = {};
+    }
+    const fromUrl = params.get('clientTransactionId') || params.get('clientTxId');
+    const clientTransactionId = fromUrl || saved.clientTransactionId || null;
+    const id = fromUrl ? params.get('id') : saved.id ?? null;
+    const cancelled = fromUrl ? params.get('cancelado') === '1' : Boolean(saved.cancelled);
 
     if (!clientTransactionId) {
       setError('No se encontró la referencia del pago.');
@@ -35,8 +45,9 @@ export default function PaymentResult({ onNavigate }: PaymentResultProps) {
       try {
         const result = await db.confirmPayment({ id, clientTransactionId, cancelled });
         setPayment(result);
+        sessionStorage.setItem(LAST_PAYMENT_KEY, JSON.stringify({ clientTransactionId, id, cancelled }));
         // Quitar los parámetros de la URL para que recargar no vuelva a confirmar
-        window.history.replaceState({ view: 'payment-result' }, '', '/pago/resultado');
+        window.history.replaceState({ view: 'payment-result' }, '', '/pago/respuesta');
       } catch (err: any) {
         if (attempt < 3) {
           setTimeout(() => confirm(attempt + 1), 1500 * attempt);
@@ -85,13 +96,17 @@ export default function PaymentResult({ onNavigate }: PaymentResultProps) {
             </h1>
             <p className="text-sm text-[#e2e8f0]/70 mt-2">
               {approved
-                ? 'Tu cita quedó confirmada. Te enviamos el detalle por correo.'
+                ? payment?.kind === 'balance'
+                  ? 'Pagaste el saldo: tu cita quedó pagada por completo. Te enviamos el detalle por correo.'
+                  : payment?.kind === 'deposit'
+                    ? 'Tu cita quedó confirmada con el abono. El saldo lo pagas en el local o en línea desde "Mis Reservas".'
+                    : 'Tu cita quedó confirmada. Te enviamos el detalle por correo.'
                 : 'No se realizó ningún cobro. Puedes intentarlo de nuevo desde "Mis Reservas" mientras tu horario siga apartado.'}
             </p>
 
             <div className="mt-5 bg-[#0f1115] border border-[#2d333b] rounded-xl p-4 text-left text-xs space-y-1.5">
               <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Monto</span><span className="font-mono font-bold">{money(payment.amount)}</span></div>
-              <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Tipo</span><span>{payment.kind === 'deposit' ? 'Abono' : 'Pago total'}</span></div>
+              <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Tipo</span><span>{payment.kind === 'deposit' ? 'Abono' : payment.kind === 'balance' ? 'Saldo (pago completo)' : 'Pago total'}</span></div>
               {payment.authorization_code && (
                 <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Autorización</span><span className="font-mono">{payment.authorization_code}</span></div>
               )}

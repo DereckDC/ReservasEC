@@ -14,6 +14,7 @@ import { Profile, Category, Business, UserRole, Appointment, Service } from '../
 import type { SuperadminTab } from '../App';
 import LeadsPanel from './LeadsPanel';
 import SetPasswordModal from './SetPasswordModal';
+import SubscriptionControls from './SubscriptionControls';
 
 interface SuperAdminPanelProps {
   onNavigateBack: () => void;
@@ -1072,6 +1073,7 @@ export default function SuperAdminPanel({
                         </div>
                         <span className="font-mono text-[#c5a059]">{biz.phone}</span>
                       </div>
+                      <SubscriptionControls business={biz} onSaved={loadAllData} />
                     </div>
                   );
                 })}

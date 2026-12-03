@@ -9,6 +9,7 @@ import {
   generateClientTransactionId,
   isApproved,
   PayphoneError,
+  normalizeCardBrand,
 } from '../lib/payphone.js';
 import { getAdminClient, getRequestUser, isBusinessAdmin, requireUser } from '../lib/supabase.js';
 import { notifyAppointment } from './notifications.js';
@@ -49,7 +50,7 @@ function publicSettings(row: PaymentSettingsRow | null) {
     payment_window_minutes: row?.payment_window_minutes ?? 15,
     mock_allowed: env.allowMockPayments,
     encryption_configured: env.paymentSecretsKey.length >= 32,
-    response_url: `${env.appUrl}/pago/resultado`,
+    response_url: `${env.appUrl}/pago/respuesta`,
   };
 }
 
@@ -201,19 +202,25 @@ paymentsRouter.post(
       .maybeSingle();
     if (error) throw error;
     if (!apt || apt.client_id !== user.id) throw new HttpError(404, 'Cita no encontrada');
-    if (apt.status !== 'awaiting_payment' || apt.payment_status !== 'pending') {
+    // Dos casos: pago inicial (total o abono) o saldo de una cita con abono ya pagado.
+    const isBalance = apt.payment_status === 'deposit_paid' && ['reserved', 'pending'].includes(apt.status);
+    if (!isBalance && (apt.status !== 'awaiting_payment' || apt.payment_status !== 'pending')) {
       throw new HttpError(409, 'Esta cita no tiene pagos pendientes');
     }
-    if (apt.payment_expires_at && new Date(apt.payment_expires_at).getTime() < Date.now()) {
+    if (!isBalance && apt.payment_expires_at && new Date(apt.payment_expires_at).getTime() < Date.now()) {
       throw new HttpError(410, 'El tiempo para pagar esta reserva venció. Vuelve a reservar el horario.');
     }
+    const dueAmount = isBalance
+      ? Math.round((Number(apt.price_at_booking) - Number(apt.amount_paid || 0)) * 100) / 100
+      : Number(apt.amount_due);
+    if (!(dueAmount > 0)) throw new HttpError(409, 'Esta cita no tiene saldo pendiente');
 
     const settings = await loadSettings(apt.business_id);
     if (!settings?.enabled) throw new HttpError(409, 'Este negocio no tiene pagos en línea activos');
 
-    const totalCents = Math.round(Number(apt.amount_due) * 100);
+    const totalCents = Math.round(dueAmount * 100);
     const amounts = computePayphoneAmounts(totalCents, Number(settings.tax_rate), settings.prices_include_tax);
-    const kind = Number(apt.amount_due) >= Number(apt.price_at_booking) ? 'full' : 'deposit';
+    const kind = isBalance ? 'balance' : Number(apt.amount_due) >= Number(apt.price_at_booking) ? 'full' : 'deposit';
     const clientTransactionId = generateClientTransactionId();
 
     const { data: payment, error: insertError } = await admin
@@ -236,7 +243,7 @@ paymentsRouter.post(
 
     // El enlace de PayPhone dura 10 minutos: aseguramos que la reserva no venza antes.
     const minExpiry = new Date(Date.now() + 12 * 60_000);
-    if (!apt.payment_expires_at || new Date(apt.payment_expires_at) < minExpiry) {
+    if (!isBalance && (!apt.payment_expires_at || new Date(apt.payment_expires_at) < minExpiry)) {
       await admin.from('appointments').update({ payment_expires_at: minExpiry.toISOString() }).eq('id', apt.id);
     }
 
@@ -257,10 +264,10 @@ paymentsRouter.post(
         ...amounts,
         clientTransactionId,
         storeId: settings.store_id,
-        reference: `${apt.service?.name || 'Cita'} - ${apt.business?.name || 'AgendaEC'}`,
+        reference: `${isBalance ? 'Saldo ' : ''}${apt.service?.name || 'Cita'} - ${apt.business?.name || 'AgendaEC'}`,
         email: user.email,
-        responseUrl: `${env.appUrl}/pago/resultado`,
-        cancellationUrl: `${env.appUrl}/pago/resultado?cancelado=1&clientTransactionId=${encodeURIComponent(clientTransactionId)}`,
+        responseUrl: `${env.appUrl}/pago/respuesta`,
+        cancellationUrl: `${env.appUrl}/pago/respuesta?cancelado=1&clientTransactionId=${encodeURIComponent(clientTransactionId)}`,
       });
       await admin.from('payments').update({ provider_payment_id: result.paymentId }).eq('id', payment.id);
       res.json({
@@ -338,7 +345,7 @@ paymentsRouter.post(
       approved,
       providerTransactionId: Number(result.transactionId) || transactionId,
       authorizationCode: (result.authorizationCode as string) || null,
-      cardBrand: (result.cardBrand as string) || null,
+      cardBrand: normalizeCardBrand(result.cardBrand as string, result.cardType as string),
       lastDigits: (result.lastDigits as string) || null,
       response: result,
     });

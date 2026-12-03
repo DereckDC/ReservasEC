@@ -534,7 +534,6 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
             <div className="md:col-span-2"><Label>Razón social</Label><input value={settings.razon_social} onChange={(e) => setSettings({ ...settings, razon_social: e.target.value })} className={inputClass} /></div>
             <div><Label>Nombre comercial</Label><input value={settings.nombre_comercial} onChange={(e) => setSettings({ ...settings, nombre_comercial: e.target.value })} className={inputClass} /></div>
             <div className="md:col-span-2"><Label>Dirección matriz</Label><input value={settings.dir_matriz} onChange={(e) => setSettings({ ...settings, dir_matriz: e.target.value })} className={inputClass} /></div>
-            <div className="md:col-span-3"><Label>Dirección del establecimiento (si es distinta)</Label><input value={settings.dir_establecimiento} onChange={(e) => setSettings({ ...settings, dir_establecimiento: e.target.value })} className={inputClass} /></div>
             <div><Label>Régimen</Label>
               <select value={settings.regimen} onChange={(e) => setSettings({ ...settings, regimen: e.target.value as TaxSettings['regimen'] })} className={inputClass}>
                 <option value="general">Régimen general (IVA mensual)</option>
@@ -553,10 +552,10 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
             </div>
           </div>
 
-          <div className="border-t border-[#2d333b] pt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div><Label>Establecimiento</Label><input value={settings.estab} maxLength={3} onChange={(e) => setSettings({ ...settings, estab: e.target.value.replace(/\D/g, '') })} className={inputClass} /></div>
-            <div><Label>Punto de emisión</Label><input value={settings.pto_emi} maxLength={3} onChange={(e) => setSettings({ ...settings, pto_emi: e.target.value.replace(/\D/g, '') })} className={inputClass} /></div>
-            <div><Label>Próximo secuencial</Label><input type="number" min={1} value={settings.next_secuencial} onChange={(e) => setSettings({ ...settings, next_secuencial: Number(e.target.value) })} className={inputClass} /></div>
+          <div className="border-t border-[#2d333b] pt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
+            <p className="md:col-span-3 text-[11px] text-[#e2e8f0]/60 self-end">
+              El establecimiento, el punto de emisión, el secuencial y la dirección se configuran en cada sucursal (menú <strong>Sucursales</strong>). Cada sucursal emite con su propia numeración.
+            </p>
             <div><Label>Ambiente SRI</Label>
               <select value={settings.ambiente} onChange={(e) => setSettings({ ...settings, ambiente: e.target.value as '1' | '2' })} className={inputClass}>
                 <option value="1">Pruebas</option>

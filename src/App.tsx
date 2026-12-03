@@ -21,14 +21,15 @@ const ViewFallback = () => (
   </div>
 );
 
-export type AdminTab = 'analytics' | 'appointments' | 'services' | 'professionals' | 'info' | 'schedule' | 'payments' | 'billing';
+export type AdminTab = 'analytics' | 'appointments' | 'services' | 'professionals' | 'info' | 'branches' | 'schedule' | 'payments' | 'billing';
 export type SuperadminTab = 'dashboard' | 'users' | 'categories' | 'businesses' | 'leads';
 
 // Rutas con significado propio (no pueden ser slugs de negocio)
 const STATIC_ROUTES: Record<string, string> = {
   negocios: 'landing',
   'para-negocios': 'landing',
-  'pago/resultado': 'payment-result',
+  'pago/respuesta': 'payment-result',
+  'pago/resultado': 'payment-result', // ruta anterior
   'pago/simulado': 'payment-mock',
 };
 import { AlertCircle, ShieldAlert, Sparkles } from 'lucide-react';
@@ -64,12 +65,12 @@ export default function App() {
   const syncRoute = (bizList: Business[], userOverride?: Profile | null) => {
     // Intentar leer primero el pathname convencional para URLs limpias (/nombredelnegocio)
     let path = window.location.pathname.replace(/^\/|\/$/g, '');
-    
+
     // Si no hay pathname convencional, caer en el hash para compatibilidad
     if (!path) {
       path = window.location.hash.replace(/^#\/?/, '').replace(/\/$/, '');
     }
-    
+
     if (!path || path === 'catalog') {
       setCurrentView('catalog');
       return;
@@ -81,9 +82,9 @@ export default function App() {
     }
 
     const activeUser = userOverride !== undefined ? userOverride : currentUser;
-    
+
     if (path === 'admin') {
-      if (!activeUser || (activeUser.role !== 'admin' && activeUser.role !== 'superadmin' && activeUser.role !== 'professional')) {
+      if (!activeUser || (activeUser.role !== 'admin' && activeUser.role !== 'branch_admin' && activeUser.role !== 'superadmin' && activeUser.role !== 'professional')) {
         alert("Acceso Denegado\nNo cuentas con privilegios de Administrador de Negocio ni Súper Administrador.");
         window.history.replaceState({ view: 'catalog' }, '', '/');
         setCurrentView('catalog');
@@ -92,7 +93,7 @@ export default function App() {
       setCurrentView('admin');
       return;
     }
-    
+
     if (path === 'superadmin') {
       if (!activeUser || activeUser.role !== 'superadmin') {
         alert("Acceso Denegado\nNo cuentas con privilegios de Súper Administrador Global.");
@@ -103,16 +104,17 @@ export default function App() {
       setCurrentView('superadmin');
       return;
     }
-    
+
     if (path === 'my-appointments') {
       setCurrentView('my-appointments');
       return;
     }
 
     // Comprobar si es un slug de negocio válido
-    const found = bizList.find(b => b.slug === path);
+    const [bizSlug, branchSlug, ...rest] = path.split('/');
+    const found = rest.length === 0 ? bizList.find(b => b.slug === bizSlug) : undefined;
     if (found) {
-      setCurrentView(`business:${found.slug}`);
+      setCurrentView(`business:${found.slug}${branchSlug ? `/${branchSlug}` : ''}`);
     } else {
       // No es un slug de negocio válido. Abrir el modal de error y redireccionar limpiamente.
       setRouteError(path);
@@ -204,9 +206,9 @@ export default function App() {
     const performLogout = async () => {
       if (timeoutId) clearTimeout(timeoutId);
       if (intervalId) clearInterval(intervalId);
-      
+
       console.log('Sesión cerrada automáticamente por inactividad.');
-      
+
       if (isSupabaseConfigured && supabase) {
         try {
           await supabase.auth.signOut();
@@ -260,7 +262,7 @@ export default function App() {
 
     // Primera comprobación inmediata al iniciar/cambiar de usuario
     checkInactivity();
-    
+
     // Iniciar el timeout local inicial
     timeoutId = setTimeout(() => {
       checkInactivity();
@@ -304,7 +306,7 @@ export default function App() {
 
   const handleNavigate = (view: string) => {
     // Si intentan ir a admin y no tienen privilegios, alertar y desviar
-    if (view === 'admin' && (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'superadmin' && currentUser.role !== 'professional'))) {
+    if (view === 'admin' && (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'branch_admin' && currentUser.role !== 'superadmin' && currentUser.role !== 'professional'))) {
       alert("Acceso Denegado\nNo cuentas con privilegios de Administrador ni Profesional.");
       view = 'catalog';
     }
@@ -369,7 +371,7 @@ export default function App() {
   return (
     <div className={`min-h-screen bg-slate-50 flex flex-col font-sans antialiased transition-all duration-300 ease-in-out ${sidebarOpenOffsetClass}`} id="app-root-container">
       {/* Header General */}
-      <Header 
+      <Header
         currentUser={currentUser}
         setCurrentUser={handleSetCurrentUser}
         businesses={businesses}
@@ -423,8 +425,15 @@ export default function App() {
 
             {/* VISTA: DETALLES DE UN NEGOCIO */}
             {currentView.startsWith('business:') && (
-              <BusinessDetail 
-                slug={currentView.split(':')[1]}
+              <BusinessDetail
+                slug={currentView.split(':')[1].split('/')[0]}
+                branchSlug={currentView.split(':')[1].split('/')[1]}
+                onBranchChange={(branch) => {
+                  const bizSlug = currentView.split(':')[1].split('/')[0];
+                  const view = `business:${bizSlug}/${branch}`;
+                  setCurrentView(view);
+                  window.history.replaceState({ view }, '', `/${bizSlug}/${branch}`);
+                }}
                 currentUser={currentUser}
                 onBack={() => handleNavigate('catalog')}
                 onRequireAuth={() => openAuthModal('login')}
@@ -434,15 +443,15 @@ export default function App() {
 
             {/* VISTA: MIS RESERVAS (CLIENTE) */}
             {currentView === 'my-appointments' && currentUser && (
-              <ClientAppointments 
+              <ClientAppointments
                 currentUser={currentUser}
                 onNavigateBack={() => handleNavigate('catalog')}
               />
             )}
 
             {/* VISTA: PANEL DE ADMINISTRADOR DE NEGOCIO */}
-            {currentView === 'admin' && currentUser && (currentUser.role === 'admin' || currentUser.role === 'superadmin' || currentUser.role === 'professional') && (
-              <AdminPanel 
+            {currentView === 'admin' && currentUser && (currentUser.role === 'admin' || currentUser.role === 'branch_admin' || currentUser.role === 'superadmin' || currentUser.role === 'professional') && (
+              <AdminPanel
                 businessId={currentUser.role === 'superadmin' ? superadminSelectedBusinessId : (currentUser.business_id || '')}
                 currentUser={currentUser}
                 onNavigateBack={() => handleNavigate('catalog')}
@@ -453,7 +462,7 @@ export default function App() {
             )}
 
             {/* CONTROL DE SEGURIDAD EXCESO DE PRIVILEGIO */}
-            {currentView === 'admin' && (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'superadmin' && currentUser.role !== 'professional')) && (
+            {currentView === 'admin' && (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'branch_admin' && currentUser.role !== 'superadmin' && currentUser.role !== 'professional')) && (
               <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
                 <ShieldAlert className="w-12 h-12 text-red-600 mx-auto" />
                 <h2 className="font-display font-bold text-xl text-slate-900">Acceso Denegado</h2>
@@ -466,7 +475,7 @@ export default function App() {
 
             {/* VISTA: SUPER ADMINISTRADOR GLOBAL */}
             {currentView === 'superadmin' && currentUser && currentUser.role === 'superadmin' && (
-              <SuperAdminPanel 
+              <SuperAdminPanel
                 onNavigateBack={() => handleNavigate('catalog')}
                 activeTab={superadminTab}
                 setActiveTab={setSuperadminTab}
@@ -501,7 +510,7 @@ export default function App() {
       <AnimatePresence>
         {routeError && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in" id="route-error-modal">
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
@@ -511,7 +520,7 @@ export default function App() {
               <div className="w-12 h-12 bg-red-500/10 rounded-full flex items-center justify-center mx-auto border border-red-500/30">
                 <AlertCircle className="w-6 h-6 text-red-500" />
               </div>
-              
+
               <div className="space-y-1.5">
                 <h3 className="font-display font-bold text-base text-white">Establecimiento No Encontrado</h3>
                 <p className="text-xs text-[#e2e8f0]/60 leading-relaxed">
@@ -541,7 +550,7 @@ export default function App() {
       <AnimatePresence>
         {sessionExpiredModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in" id="session-expired-modal">
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
@@ -551,7 +560,7 @@ export default function App() {
               <div className="w-14 h-14 bg-amber-500/10 rounded-full flex items-center justify-center mx-auto border border-amber-500/30">
                 <ShieldAlert className="w-7 h-7 text-amber-500 animate-pulse" />
               </div>
-              
+
               <div className="space-y-2">
                 <h3 className="font-display font-bold text-lg text-white">Sesión Cerrada por Inactividad</h3>
                 <p className="text-xs text-[#e2e8f0]/75 leading-relaxed">

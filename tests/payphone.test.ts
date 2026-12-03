@@ -56,3 +56,13 @@ describe('isApproved', () => {
     expect(isApproved({ statusCode: 3, transactionStatus: 'Canceled' })).toBe(false);
   });
 });
+
+describe('normalizeCardBrand', () => {
+  it('quita la marca repetida y marca las tarjetas de prueba', async () => {
+    const { normalizeCardBrand } = await import('../server/lib/payphone');
+    expect(normalizeCardBrand('PayPhone PayPhone', 'Test')).toBe('PayPhone (prueba)');
+    expect(normalizeCardBrand('Visa', 'Credit')).toBe('Visa');
+    expect(normalizeCardBrand(null, null)).toBeNull();
+    expect(normalizeCardBrand('', 'Test')).toBe('Tarjeta de prueba');
+  });
+});

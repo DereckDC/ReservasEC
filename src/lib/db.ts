@@ -2,7 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 import {
   Business, Profile, Service, Category, Professional, Appointment, Review, ClientHistoryRecord, UserRole,
   BusinessMember, BusinessMetrics, PlatformMetrics, Payment, PaymentSettings, PaymentSummary, BusinessClosure, Lead,
-  TaxSettings, ElectronicInvoice, InvoiceResult, BuyerData, TaxDeclaration
+  TaxSettings, ElectronicInvoice, InvoiceResult, BuyerData, TaxDeclaration,
+  Branch, BranchService, ProfessionalSchedule, PlanLimits
 } from '../types';
 
 // Obtener las credenciales de Supabase de las variables de entorno
@@ -137,6 +138,15 @@ const normalizeAppointment = (apt: any): Appointment => ({
   service_name: apt.service?.name || apt.service_name,
   professional_name: apt.professional?.name || apt.professional_name,
   business_name: apt.business?.name || apt.business_name,
+  branch_name: apt.branch?.name || apt.branch_name,
+});
+
+const normalizeSchedule = (row: any): ProfessionalSchedule => ({
+  ...row,
+  start_time: hhmm(row.start_time),
+  end_time: hhmm(row.end_time),
+  break_start: row.break_start ? hhmm(row.break_start) : null,
+  break_end: row.break_end ? hhmm(row.break_end) : null,
 });
 
 /** Convierte errores de Postgres/RPC en mensajes legibles. */
@@ -248,6 +258,16 @@ export const db = {
     return data;
   },
 
+  /** Solo superadmin (lo valida el trigger guard_business_admin_fields). */
+  async updateSubscription(
+    id: string,
+    fields: Pick<Business, 'plan' | 'subscription_status' | 'trial_ends_at' | 'current_period_end' | 'max_branches_override' | 'extra_professionals'>
+  ): Promise<void> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { error } = await supabase.from('businesses').update(fields).eq('id', id);
+    if (error) throw error;
+  },
+
   async updateBusiness(id: string, business: Partial<Business>): Promise<Business> {
     if (!supabase) throw new Error('Supabase no está configurado');
     const payload: any = {};
@@ -313,7 +333,7 @@ export const db = {
       image_url: service.image_url || null,
       image_urls: service.image_urls || [],
       payment_mode: service.payment_mode || 'none',
-      deposit_percent: Number(service.deposit_percent) || 30
+      deposit_percent: Number(service.deposit_percent) || 50
     };
     if (service.category_id && isValidUUID(service.category_id)) {
       payload.category_id = service.category_id;
@@ -334,7 +354,7 @@ export const db = {
     if (service.image_url !== undefined) payload.image_url = service.image_url;
     if (service.image_urls !== undefined) payload.image_urls = service.image_urls;
     if (service.payment_mode !== undefined) payload.payment_mode = service.payment_mode;
-    if (service.deposit_percent !== undefined) payload.deposit_percent = Number(service.deposit_percent) || 30;
+    if (service.deposit_percent !== undefined) payload.deposit_percent = Number(service.deposit_percent) || 50;
     if (service.category_id !== undefined) {
       payload.category_id = isValidUUID(service.category_id) ? service.category_id : null;
     }
@@ -509,9 +529,19 @@ export const db = {
     return (data && data[0]) || null;
   },
 
-  async addBusinessMember(businessId: string, userId: string, role: 'admin' | 'professional' = 'professional'): Promise<void> {
+  async addBusinessMember(
+    businessId: string,
+    userId: string,
+    role: 'admin' | 'branch_admin' | 'professional' = 'professional',
+    branchId?: string | null
+  ): Promise<void> {
     if (!supabase) throw new Error('Supabase no está configurado');
-    const { error } = await supabase.rpc('add_business_member', { p_business_id: businessId, p_user_id: userId, p_role: role });
+    const { error } = await supabase.rpc('add_business_member', {
+      p_business_id: businessId,
+      p_user_id: userId,
+      p_role: role,
+      p_branch_id: branchId || null
+    });
     if (error) throw rpcError(error);
   },
 
@@ -525,7 +555,7 @@ export const db = {
     if (!supabase) return [];
     const { data, error } = await supabase
       .from('business_members')
-      .select('business_id, user_id, role, created_at, profile:profiles(full_name, email)')
+      .select('business_id, user_id, role, branch_id, created_at, profile:profiles(full_name, email)')
       .eq('business_id', businessId);
     if (error) {
       console.error('Error al consultar miembros:', error.message);
@@ -560,15 +590,16 @@ export const db = {
   },
 
   // --- CITAS (APPOINTMENTS) ---
-  async getAppointments(businessId?: string, clientId?: string, professionalId?: string): Promise<Appointment[]> {
+  async getAppointments(businessId?: string, clientId?: string, professionalId?: string, branchId?: string): Promise<Appointment[]> {
     if (!supabase) return [];
     try {
       let query = supabase.from('appointments').select(`
         *,
-        client:profiles(email, full_name, phone, tax_id_type, tax_id, billing_name, billing_address),
+        client:profiles!appointments_client_id_fkey(email, full_name, phone, tax_id_type, tax_id, billing_name, billing_address),
         service:services(name, price),
         professional:professionals(name),
-        business:businesses(name)
+        business:businesses(name),
+        branch:branches(name)
       `).order('appointment_date', { ascending: false }).order('start_time', { ascending: true });
 
       if (businessId && isValidUUID(businessId)) {
@@ -579,6 +610,9 @@ export const db = {
       }
       if (professionalId && isValidUUID(professionalId)) {
         query = query.eq('professional_id', professionalId);
+      }
+      if (branchId && isValidUUID(branchId)) {
+        query = query.eq('branch_id', branchId);
       }
 
       const { data, error } = await query;
@@ -595,12 +629,13 @@ export const db = {
   },
 
   /** Horarios disponibles calculados en la base de datos (considera TODAS las citas, descansos y feriados). */
-  async getAvailableSlots(professionalId: string, serviceId: string, date: string): Promise<string[]> {
+  async getAvailableSlots(professionalId: string, serviceId: string, date: string, branchId: string): Promise<string[]> {
     if (!supabase) return [];
     const { data, error } = await supabase.rpc('get_available_slots', {
       p_professional_id: professionalId,
       p_service_id: serviceId,
-      p_date: date
+      p_date: date,
+      p_branch_id: branchId
     });
     if (error) throw rpcError(error);
     return (data || []).map((row: { slot_start: string }) => row.slot_start);
@@ -616,6 +651,7 @@ export const db = {
     professionalId: string;
     date: string;
     startTime: string;
+    branchId: string;
     notes?: string;
     clientId?: string;
   }): Promise<Appointment> {
@@ -625,6 +661,7 @@ export const db = {
       p_professional_id: input.professionalId,
       p_date: input.date,
       p_start_time: input.startTime,
+      p_branch_id: input.branchId,
       p_notes: input.notes || null,
       p_client_id: input.clientId || null
     });
@@ -643,6 +680,7 @@ export const db = {
       professionalId: appointment.professional_id,
       date: appointment.appointment_date,
       startTime: appointment.start_time,
+      branchId: appointment.branch_id,
       notes: appointment.notes,
       clientId: appointment.client_id
     });
@@ -663,12 +701,159 @@ export const db = {
   },
 
   /** Cancelación con la política de anticipación del negocio (clientes) o libre (personal). */
+  /** El personal registra que el cliente pagó el saldo en el local. */
+  async markBalancePaid(id: string, method: 'cash' | 'transfer' | 'card' = 'cash'): Promise<Appointment> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { data, error } = await supabase.rpc('mark_balance_paid', { p_appointment_id: id, p_method: method });
+    if (error) throw rpcError(error);
+    return normalizeAppointment(data);
+  },
+
   async cancelAppointment(id: string, reason?: string): Promise<Appointment> {
     if (!supabase) throw new Error('Supabase no está configurado');
     const { data, error } = await supabase.rpc('cancel_appointment', { p_appointment_id: id, p_reason: reason || null });
     if (error) throw rpcError(error);
     safeNotifyAppointment({ appointmentId: id, event: 'status' });
     return normalizeAppointment(data);
+  },
+
+  // --- SUCURSALES ---
+  async getBranches(businessId: string): Promise<Branch[]> {
+    if (!supabase || !isValidUUID(businessId)) return [];
+    const { data, error } = await supabase
+      .from('branches')
+      .select('*')
+      .eq('business_id', businessId)
+      .order('is_main', { ascending: false })
+      .order('sort_order')
+      .order('name');
+    if (error) {
+      console.error('Error al consultar sucursales:', error.message);
+      return [];
+    }
+    return data || [];
+  },
+
+  async createBranch(branch: Partial<Branch> & { business_id: string; name: string; slug: string; address: string }): Promise<Branch> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const payload: any = {
+      business_id: branch.business_id,
+      name: branch.name,
+      slug: branch.slug,
+      address: branch.address,
+      phone: branch.phone || null,
+      whatsapp: branch.whatsapp || null,
+      email: branch.email || null,
+      google_maps_url: branch.google_maps_url || null,
+      cover_url: branch.cover_url || null,
+      is_active: branch.is_active !== false
+    };
+    if (branch.sri_estab) payload.sri_estab = branch.sri_estab;
+    if (branch.sri_pto_emi) payload.sri_pto_emi = branch.sri_pto_emi;
+    const { data, error } = await supabase.from('branches').insert(payload).select().single();
+    if (error) throw rpcError(error);
+    return data;
+  },
+
+  async updateBranch(id: string, branch: Partial<Branch>): Promise<Branch> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const payload: any = {};
+    (['name', 'slug', 'address', 'phone', 'whatsapp', 'email', 'google_maps_url', 'cover_url', 'is_active',
+      'sri_estab', 'sri_pto_emi', 'sri_next_secuencial', 'sort_order'] as (keyof Branch)[]).forEach((field) => {
+      if (branch[field] !== undefined) payload[field] = branch[field] === '' ? null : branch[field];
+    });
+    const { data, error } = await supabase.from('branches').update(payload).eq('id', id).select().single();
+    if (error) throw rpcError(error);
+    return data;
+  },
+
+  async deleteBranch(id: string): Promise<void> {
+    if (!supabase) return;
+    const { error } = await supabase.from('branches').delete().eq('id', id);
+    if (error) {
+      if (/foreign key|violates/i.test(error.message)) {
+        throw new Error('La sucursal tiene citas registradas. Desactívala en lugar de eliminarla.');
+      }
+      throw rpcError(error);
+    }
+  },
+
+  async getBranchServices(branchIds: string[]): Promise<BranchService[]> {
+    if (!supabase || branchIds.length === 0) return [];
+    const { data, error } = await supabase.from('branch_services').select('*').in('branch_id', branchIds);
+    if (error) {
+      console.error('Error al consultar servicios por sucursal:', error.message);
+      return [];
+    }
+    return (data || []).map((r: any) => ({ ...r, price_override: r.price_override === null ? null : Number(r.price_override) }));
+  },
+
+  async setBranchService(row: BranchService): Promise<void> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const price = row.price_override;
+    const { error } = await supabase.from('branch_services').upsert({
+      branch_id: row.branch_id,
+      service_id: row.service_id,
+      is_active: row.is_active,
+      price_override: price === null || price === undefined || Number.isNaN(price) ? null : price
+    });
+    if (error) throw rpcError(error);
+  },
+
+  async getSchedules(professionalIds: string[]): Promise<ProfessionalSchedule[]> {
+    if (!supabase || professionalIds.length === 0) return [];
+    const { data, error } = await supabase
+      .from('professional_schedules')
+      .select('*')
+      .in('professional_id', professionalIds)
+      .order('weekday');
+    if (error) {
+      console.error('Error al consultar horarios:', error.message);
+      return [];
+    }
+    return (data || []).map(normalizeSchedule);
+  },
+
+  /**
+   * Reemplaza el horario de un profesional en las sucursales indicadas.
+   * Un profesional solo puede atender en una sucursal por día.
+   */
+  async saveProfessionalSchedules(professionalId: string, branchIds: string[], rows: ProfessionalSchedule[]): Promise<void> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    if (branchIds.length) {
+      const { error: delError } = await supabase
+        .from('professional_schedules')
+        .delete()
+        .eq('professional_id', professionalId)
+        .in('branch_id', branchIds);
+      if (delError) throw rpcError(delError);
+    }
+    if (rows.length) {
+      const { error } = await supabase.from('professional_schedules').insert(
+        rows.map((r) => ({
+          professional_id: professionalId,
+          branch_id: r.branch_id,
+          weekday: r.weekday,
+          start_time: r.start_time,
+          end_time: r.end_time,
+          break_start: r.break_start || null,
+          break_end: r.break_end || null
+        }))
+      );
+      if (error) {
+        if (/duplicate|unique/i.test(error.message)) {
+          throw new Error('Un profesional solo puede atender en una sucursal por día. Revisa los días repetidos.');
+        }
+        throw rpcError(error);
+      }
+    }
+  },
+
+  async getBusinessLimits(businessId: string): Promise<PlanLimits | null> {
+    if (!supabase || !isValidUUID(businessId)) return null;
+    const { data, error } = await supabase.rpc('business_limits', { p_business_id: businessId });
+    if (error) return null;
+    return data as PlanLimits;
   },
 
   // --- PAGOS ---
@@ -683,7 +868,7 @@ export const db = {
     if (!supabase) return [];
     const { data, error } = await supabase
       .from('payments')
-      .select('*, appointment:appointments(appointment_date, start_time, client:profiles(full_name, email), service:services(name))')
+      .select('*, appointment:appointments(appointment_date, start_time, client:profiles!appointments_client_id_fkey(full_name, email), service:services(name))')
       .eq('business_id', businessId)
       .order('created_at', { ascending: false })
       .limit(200);
@@ -836,6 +1021,7 @@ export const db = {
     const { data, error } = await supabase.from('business_closures').insert({
       business_id: closure.business_id,
       professional_id: closure.professional_id || null,
+      branch_id: closure.branch_id || null,
       closure_date: closure.closure_date,
       reason: closure.reason || null
     }).select().single();
@@ -986,14 +1172,15 @@ export const db = {
   },
 
   // --- MÉTRICAS (calculadas en la base de datos) ---
-  async getBusinessMetrics(businessId: string, from: string, to: string, filters: { professionalId?: string; serviceId?: string } = {}): Promise<BusinessMetrics> {
+  async getBusinessMetrics(businessId: string, from: string, to: string, filters: { professionalId?: string; serviceId?: string; branchId?: string } = {}): Promise<BusinessMetrics> {
     if (!supabase) throw new Error('Supabase no está configurado');
     const { data, error } = await supabase.rpc('business_metrics', {
       p_business_id: businessId,
       p_from: from,
       p_to: to,
       p_professional_id: filters.professionalId || null,
-      p_service_id: filters.serviceId || null
+      p_service_id: filters.serviceId || null,
+      p_branch_id: filters.branchId || null
     });
     if (error) throw rpcError(error);
     return data as BusinessMetrics;

@@ -5,39 +5,79 @@
 
 export const WHATSAPP_SALES = '593984056660';
 
-/** ⚠️ Precios de referencia: ajústalos a tu estrategia comercial antes de publicar. */
+/** Días de prueba gratuita (acceso completo al plan Profesional, sin tarjeta). */
+export const TRIAL_DAYS = 15;
+
+/** Profesional adicional (planes Esencial y Profesional), USD + IVA al mes. */
+export const PROFESSIONAL_ADDON_PRICE = 5;
+
+/** Precios en USD + IVA. El id coincide con businesses.plan en la base de datos. */
 export const PLANS = [
   {
-    id: 'free',
-    name: 'Inicio',
-    price: '0',
-    period: 'para siempre',
-    description: 'Para empezar a recibir reservas online hoy mismo.',
-    features: ['1 profesional', 'Página pública de reservas', 'Agenda y recordatorios por correo', 'Métricas básicas'],
-    cta: 'Crear mi negocio gratis',
+    id: 'esencial',
+    name: 'Esencial',
+    price: '25',
+    annual: '250',
+    period: 'al mes',
+    description: 'Para profesionales independientes y locales pequeños.',
+    features: [
+      '1 sucursal',
+      'Hasta 3 profesionales',
+      `Profesional adicional: +$${PROFESSIONAL_ADDON_PRICE}/mes`,
+      'Página de reservas 24/7',
+      'Agenda sin choques de horario',
+      'Recordatorios por correo',
+      'Facturación SRI (50 facturas al mes)',
+      'Métricas básicas',
+    ],
+    cta: 'Probar 15 días gratis',
     highlight: false,
   },
   {
-    id: 'pro',
+    id: 'profesional',
     name: 'Profesional',
-    price: '19',
+    price: '39',
+    annual: '390',
     period: 'al mes',
-    description: 'Para negocios con equipo que quieren llenar su agenda.',
-    features: ['Hasta 5 profesionales', 'Cobros y abonos con PayPhone', 'Facturación electrónica SRI', 'Métricas avanzadas y exportación', 'Soporte por WhatsApp'],
-    cta: 'Empezar con Profesional',
+    description: 'Para barberías, spas y consultorios con equipo.',
+    features: [
+      'Hasta 2 sucursales',
+      'Hasta 8 profesionales',
+      `Profesional adicional: +$${PROFESSIONAL_ADDON_PRICE}/mes`,
+      'Cobros y abonos con PayPhone',
+      'Facturación SRI ilimitada',
+      'Declaración de IVA lista para presentar',
+      'Métricas avanzadas y exportación',
+      'Fichas de clientes',
+    ],
+    cta: 'Probar 15 días gratis',
     highlight: true,
   },
   {
     id: 'premium',
     name: 'Premium',
-    price: '39',
+    price: '65',
+    annual: '650',
     period: 'al mes',
-    description: 'Para centros con varias áreas y alto volumen.',
-    features: ['Profesionales ilimitados', 'Todo lo de Profesional', 'Varias sucursales', 'Acompañamiento en la configuración', 'Prioridad en soporte'],
-    cta: 'Hablar con un asesor',
+    description: 'Para cadenas y centros con varias sucursales.',
+    features: [
+      'Hasta 5 sucursales',
+      'Profesionales ilimitados',
+      'Todo lo del plan Profesional',
+      'Administradores por sucursal',
+      'Métricas comparadas entre sucursales',
+      'Acompañamiento en la configuración',
+      'Soporte prioritario',
+    ],
+    cta: 'Probar 15 días gratis',
     highlight: false,
   },
 ];
+
+/** Más de 5 sucursales: cotización personalizada. */
+export const ENTERPRISE_NOTE = '¿Más de 5 sucursales? Escríbenos y te preparamos una propuesta a la medida.';
+
+export const PLAN_NAMES: Record<string, string> = { esencial: 'Esencial', profesional: 'Profesional', premium: 'Premium' };
 
 export const INDUSTRIES = [
   'Barberías', 'Peluquerías', 'Spas', 'Centros de estética', 'Clínicas', 'Odontología',
@@ -45,19 +85,23 @@ export const INDUSTRIES = [
 ];
 
 export const FAQS = [
+  { q: '¿Cómo funciona la prueba gratis?', a: 'Tienes 15 días con todas las funciones del plan Profesional, sin ingresar tarjeta. Al terminar eliges tu plan; si no lo haces, tu página deja de recibir reservas, pero tus datos se conservan.' },
+  { q: '¿Puedo manejar varias sucursales?', a: 'Sí. Cada sucursal tiene su dirección, sus servicios y precios, sus profesionales con horarios propios y su propio establecimiento para la facturación del SRI. El plan Profesional incluye 2 sucursales y Premium hasta 5.' },
+  { q: '¿Y si necesito más profesionales?', a: `En los planes Esencial y Profesional puedes sumar profesionales adicionales por $${PROFESSIONAL_ADDON_PRICE} al mes cada uno, sin cambiar de plan. En Premium los profesionales son ilimitados.` },
   { q: '¿Necesito saber de tecnología?', a: 'No. Creas tu negocio en minutos, agregas tus servicios y profesionales, y compartes tu enlace por WhatsApp o Instagram.' },
   { q: '¿Cómo recibo los pagos?', a: 'Conectas tu cuenta de PayPhone Business. Los pagos con tarjeta o con la app PayPhone llegan directamente a tu cuenta; AgendaEC nunca retiene tu dinero.' },
   { q: '¿Qué pasa si un cliente no paga el abono?', a: 'El horario queda apartado unos minutos. Si no se completa el pago, se libera automáticamente para otro cliente.' },
   { q: '¿Puedo emitir facturas electrónicas del SRI?', a: 'Sí. Cargas tu firma electrónica y AgendaEC emite y envía al SRI la factura de cada cita atendida. Además calcula tu declaración de IVA y te recuerda la fecha de vencimiento.' },
   { q: '¿Puedo seguir agendando citas por teléfono?', a: 'Sí. Desde tu panel registras citas manuales y el sistema igual evita que se crucen con las reservas online.' },
-  { q: '¿Mis clientes pueden cancelar?', a: 'Sí, dentro del plazo que tú definas (por ejemplo, hasta 12 horas antes). Después de ese plazo deben contactarte.' },
+  { q: '¿Mis clientes pueden cancelar?', a: 'Sí, dentro del plazo que tú definas (por ejemplo, hasta 12 horas antes). Después de ese plazo deben contactarte. Antes de pagar y al cancelar se les informa que el pago o abono no se devuelve; si tú decides devolverlo, lo haces desde tu panel.' },
+  { q: '¿Puedo cobrar solo un abono?', a: 'Sí. Por cada servicio eliges si se cobra el total, un abono (por ejemplo 50 %) o nada en línea. Con abono, tu agenda muestra el saldo pendiente y lo marcas como pagado cuando el cliente paga en el local; el cliente también puede pagar el saldo en línea desde su perfil.' },
   { q: '¿Mis datos están seguros?', a: 'Cada negocio solo ve su propia información, los accesos están protegidos por roles y las credenciales de pago y de firma electrónica se guardan cifradas.' },
 ];
 
 export const LANDING_SEO = {
   title: 'Software de reservas online y agenda para negocios en Ecuador | AgendaEC',
   description:
-    'Agenda online 24/7 para tu negocio en Ecuador: reservas sin choques de horario, cobros con PayPhone, facturación electrónica SRI y métricas. Empieza gratis.',
+    'Agenda online 24/7 para tu negocio y sus sucursales en Ecuador: reservas sin choques, cobros con PayPhone, facturación SRI y métricas. Prueba 15 días gratis.',
 };
 
 export const HOME_SEO = {

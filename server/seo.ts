@@ -39,8 +39,25 @@ interface PublicBusiness {
   google_maps_url: string | null;
   created_at: string;
   services: { id: string; name: string; description: string; price: number; duration_minutes: number }[];
-  professionals: { name: string; work_days: number[]; work_start_time: string; work_end_time: string; is_active: boolean }[];
+  professionals: {
+    name: string;
+    is_active: boolean;
+    professional_schedules: { branch_id: string; weekday: number; start_time: string; end_time: string }[];
+  }[];
+  branches: PublicBranch[];
   reviews: { rating: number }[];
+}
+
+interface PublicBranch {
+  id: string;
+  name: string;
+  slug: string;
+  address: string;
+  phone: string | null;
+  google_maps_url: string | null;
+  cover_url: string | null;
+  is_main: boolean;
+  is_active: boolean;
 }
 
 const cache = new Map<string, { value: unknown; expires: number }>();
@@ -60,7 +77,8 @@ async function getBusiness(slug: string): Promise<PublicBusiness | null> {
       .from('businesses')
       .select(`id, name, slug, description, category, logo_url, cover_url, gallery_urls, phone, email, address, google_maps_url, created_at,
         services(id, name, description, price, duration_minutes),
-        professionals(name, work_days, work_start_time, work_end_time, is_active),
+        professionals(name, is_active, professional_schedules(branch_id, weekday, start_time, end_time)),
+        branches(id, name, slug, address, phone, google_maps_url, cover_url, is_main, is_active),
         reviews(rating)`)
       .eq('slug', slug)
       .maybeSingle();
@@ -68,13 +86,17 @@ async function getBusiness(slug: string): Promise<PublicBusiness | null> {
   });
 }
 
-async function listBusinesses(): Promise<Pick<PublicBusiness, 'name' | 'slug' | 'category' | 'cover_url' | 'description' | 'created_at'>[]> {
+async function listBusinesses(): Promise<
+  (Pick<PublicBusiness, 'name' | 'slug' | 'category' | 'cover_url' | 'description' | 'created_at'> & {
+    branches: Pick<PublicBranch, 'slug' | 'is_active'>[];
+  })[]
+> {
   const client = publicClient();
   if (!client) return [];
   return cached('biz:list', 5 * 60_000, async () => {
     const { data } = await client
       .from('businesses')
-      .select('name, slug, category, cover_url, description, created_at')
+      .select('name, slug, category, cover_url, description, created_at, branches(slug, is_active)')
       .order('name')
       .limit(1000);
     return data || [];
@@ -104,15 +126,16 @@ function schemaTypeFor(category: string): string {
   return 'LocalBusiness';
 }
 
-/** Horario del negocio = unión de los horarios de sus profesionales activos, agrupado por días iguales. */
-function openingHours(pros: PublicBusiness['professionals']) {
+/** Horario = unión de los horarios de los profesionales activos (de una sucursal o de todas), agrupado por días iguales. */
+function openingHours(pros: PublicBusiness['professionals'], branchId?: string) {
   const byDay = new Map<number, { opens: string; closes: string }>();
   for (const p of pros.filter((x) => x.is_active !== false)) {
-    for (const day of p.work_days || []) {
-      const opens = String(p.work_start_time).slice(0, 5);
-      const closes = String(p.work_end_time).slice(0, 5);
-      const cur = byDay.get(day);
-      byDay.set(day, cur ? { opens: opens < cur.opens ? opens : cur.opens, closes: closes > cur.closes ? closes : cur.closes } : { opens, closes });
+    for (const sch of p.professional_schedules || []) {
+      if (branchId && sch.branch_id !== branchId) continue;
+      const opens = String(sch.start_time).slice(0, 5);
+      const closes = String(sch.end_time).slice(0, 5);
+      const cur = byDay.get(sch.weekday);
+      byDay.set(sch.weekday, cur ? { opens: opens < cur.opens ? opens : cur.opens, closes: closes > cur.closes ? closes : cur.closes } : { opens, closes });
     }
   }
   const groups = new Map<string, string[]>();
@@ -125,6 +148,9 @@ function openingHours(pros: PublicBusiness['professionals']) {
     return { '@type': 'OpeningHoursSpecification', dayOfWeek: days, opens, closes };
   });
 }
+
+const activeBranches = (b: PublicBusiness) =>
+  [...(b.branches || [])].filter((br) => br.is_active).sort((x, y) => Number(y.is_main) - Number(x.is_main) || x.name.localeCompare(y.name));
 
 // ---------------------------------------------------------------------------
 // Construcción del <head> y del contenido inicial por tipo de página
@@ -221,33 +247,52 @@ function landingPage(path: string): PageSeo {
   };
 }
 
-function businessPage(b: PublicBusiness): PageSeo {
-  const url = absolute(`/${b.slug}`);
+function businessPage(b: PublicBusiness, branch?: PublicBranch): PageSeo {
+  const branches = activeBranches(b);
+  const multi = branches.length > 1;
+  const main = branch || branches[0];
+  const businessUrl = absolute(`/${b.slug}`);
+  const url = branch ? absolute(`/${b.slug}/${branch.slug}`) : businessUrl;
+  const displayName = branch && multi ? `${b.name} – ${branch.name}` : b.name;
+  const address = main?.address || b.address;
+  const phone = main?.phone || b.phone;
   const services = [...(b.services || [])].sort((x, y) => Number(x.price) - Number(y.price));
   const prices = services.map((s) => Number(s.price)).filter((p) => p > 0);
   const reviews = b.reviews || [];
   const avg = reviews.length ? reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length : 0;
   const serviceNames = services.slice(0, 4).map((s) => s.name).join(', ');
+  const where = !branch && multi ? `en ${branches.length} sucursales` : `en ${address}`;
   const description = truncate(
-    `${b.description || `${b.name}, ${b.category}.`} Reserva online ${serviceNames ? `${serviceNames} ` : ''}en ${b.address}.`,
+    `${b.description || `${b.name}, ${b.category}.`} Reserva online ${serviceNames ? `${serviceNames} ` : ''}${where}.`,
     158,
   );
-  const images = [b.cover_url, b.logo_url, ...(b.gallery_urls || [])].filter(isHttpUrl);
+  const images = [branch?.cover_url, b.cover_url, b.logo_url, ...(b.gallery_urls || [])].filter(isHttpUrl);
+
+  const branchNode = (br: PublicBranch) => ({
+    '@type': schemaTypeFor(b.category),
+    '@id': `${absolute(`/${b.slug}/${br.slug}`)}#branch`,
+    name: `${b.name} – ${br.name}`,
+    url: absolute(`/${b.slug}/${br.slug}`),
+    telephone: br.phone || b.phone,
+    address: { '@type': 'PostalAddress', streetAddress: br.address, addressCountry: 'EC' },
+    hasMap: isHttpUrl(br.google_maps_url) ? br.google_maps_url : undefined,
+    openingHoursSpecification: openingHours(b.professionals || [], br.id),
+  });
 
   const localBusiness: Record<string, unknown> = {
     '@type': schemaTypeFor(b.category),
     '@id': `${url}#business`,
-    name: b.name,
+    name: displayName,
     description: b.description || undefined,
     url,
     image: images.slice(0, 6),
     logo: isHttpUrl(b.logo_url) ? b.logo_url : undefined,
-    telephone: b.phone,
+    telephone: phone,
     email: b.email || undefined,
-    address: { '@type': 'PostalAddress', streetAddress: b.address, addressCountry: 'EC' },
-    hasMap: isHttpUrl(b.google_maps_url) ? b.google_maps_url : undefined,
+    address: { '@type': 'PostalAddress', streetAddress: address, addressCountry: 'EC' },
+    hasMap: isHttpUrl(main?.google_maps_url) ? main?.google_maps_url : isHttpUrl(b.google_maps_url) ? b.google_maps_url : undefined,
     priceRange: prices.length ? `${money(Math.min(...prices))} - ${money(Math.max(...prices))}` : undefined,
-    openingHoursSpecification: openingHours(b.professionals || []),
+    openingHoursSpecification: openingHours(b.professionals || [], main?.id),
     hasOfferCatalog: {
       '@type': 'OfferCatalog',
       name: 'Servicios',
@@ -261,46 +306,45 @@ function businessPage(b: PublicBusiness): PageSeo {
     potentialAction: {
       '@type': 'ReserveAction',
       target: { '@type': 'EntryPoint', urlTemplate: url, actionPlatform: ['http://schema.org/DesktopWebPlatform', 'http://schema.org/MobileWebPlatform'] },
-      result: { '@type': 'Reservation', name: `Cita en ${b.name}` },
+      result: { '@type': 'Reservation', name: `Cita en ${displayName}` },
     },
   };
+  // Negocio con varias sucursales: cada una como "department" con su dirección y horario
+  if (!branch && multi) localBusiness.department = branches.map(branchNode);
+  if (branch && multi) localBusiness.parentOrganization = { '@type': 'Organization', name: b.name, url: businessUrl };
   // Solo se publica la valoración si existen reseñas reales
   if (reviews.length) {
     localBusiness.aggregateRating = { '@type': 'AggregateRating', ratingValue: avg.toFixed(1), reviewCount: reviews.length, bestRating: 5, worstRating: 1 };
   }
 
+  const crumbs = [
+    { '@type': 'ListItem', position: 1, name: 'Inicio', item: absolute('/') },
+    { '@type': 'ListItem', position: 2, name: b.name, item: businessUrl },
+    ...(branch && multi ? [{ '@type': 'ListItem', position: 3, name: branch.name, item: url }] : []),
+  ];
+
   return {
     status: 200,
-    title: truncate(`${b.name} · Reserva tu cita online | ${SITE_NAME}`, 70),
+    title: truncate(`${displayName} · Reserva tu cita online | ${SITE_NAME}`, 70),
     description,
-    canonical: url,
+    canonical: branch && !multi ? businessUrl : url,
     robots: 'index,follow,max-image-preview:large',
     image: images[0] || DEFAULT_OG_IMAGE,
-    imageAlt: b.name,
+    imageAlt: displayName,
     ogType: 'business.business',
-    structuredData: [
-      {
-        '@context': 'https://schema.org',
-        '@graph': [
-          localBusiness,
-          {
-            '@type': 'BreadcrumbList',
-            itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Inicio', item: absolute('/') },
-              { '@type': 'ListItem', position: 2, name: b.name, item: url },
-            ],
-          },
-        ],
-      },
-    ],
+    structuredData: [{ '@context': 'https://schema.org', '@graph': [localBusiness, { '@type': 'BreadcrumbList', itemListElement: crumbs }] }],
     body:
-      `<h1>${escapeHtml(b.name)}</h1>` +
+      `<h1>${escapeHtml(displayName)}</h1>` +
       `<p>${escapeHtml(b.description || b.category)}</p>` +
-      `<p>📍 ${escapeHtml(b.address)} · 📞 ${escapeHtml(b.phone)}</p>` +
+      (multi && !branch
+        ? `<h2>Sucursales</h2><ul>${branches
+            .map((br) => `<li><a href="/${escapeHtml(b.slug)}/${escapeHtml(br.slug)}">${escapeHtml(br.name)}</a> — 📍 ${escapeHtml(br.address)}</li>`)
+            .join('')}</ul>`
+        : `<p>📍 ${escapeHtml(address)} · 📞 ${escapeHtml(phone)}</p>`) +
       `<h2>Servicios</h2><ul>${services
         .map((s) => `<li><strong>${escapeHtml(s.name)}</strong> — ${money(s.price)} · ${s.duration_minutes} min. ${escapeHtml(s.description || '')}</li>`)
         .join('')}</ul>` +
-      `<p><a href="/${escapeHtml(b.slug)}">Reservar cita en ${escapeHtml(b.name)}</a> · <a href="/">Ver más negocios</a></p>`,
+      `<p><a href="${escapeHtml(url.replace(env.appUrl, '') || '/')}">Reservar cita en ${escapeHtml(displayName)}</a> · <a href="/">Ver más negocios</a></p>`,
   };
 }
 
@@ -334,9 +378,13 @@ export async function resolvePageSeo(rawPath: string): Promise<PageSeo> {
   if (key === '' || key === 'catalog') return homePage();
   if (key === 'negocios' || key === 'para-negocios') return landingPage(path);
   if (PRIVATE_ROUTES.includes(key) || key.startsWith('pago/')) return privatePage(path);
-  if (key.includes('/')) return notFoundPage(path);
-  const business = await getBusiness(key);
-  return business ? businessPage(business) : notFoundPage(path);
+  const segments = key.split('/');
+  if (segments.length > 2) return notFoundPage(path);
+  const business = await getBusiness(segments[0]);
+  if (!business) return notFoundPage(path);
+  if (segments.length === 1) return businessPage(business);
+  const branch = activeBranches(business).find((br) => br.slug === segments[1]);
+  return branch ? businessPage(business, branch) : notFoundPage(path);
 }
 
 function headTags(seo: PageSeo): string {
@@ -416,7 +464,14 @@ export async function sitemapXml(): Promise<string> {
     [
       url(absolute('/'), today, '1.0'),
       url(absolute('/negocios'), today, '0.9'),
-      ...businesses.map((b) => url(absolute(`/${b.slug}`), String(b.created_at).slice(0, 10), '0.8', b.cover_url)),
+      ...businesses.flatMap((b) => {
+        const lastmod = String(b.created_at).slice(0, 10);
+        const branchSlugs = (b.branches || []).filter((br) => br.is_active).map((br) => br.slug);
+        return [
+          url(absolute(`/${b.slug}`), lastmod, '0.8', b.cover_url),
+          ...(branchSlugs.length > 1 ? branchSlugs.map((slug) => url(absolute(`/${b.slug}/${slug}`), lastmod, '0.7')) : []),
+        ];
+      }),
     ].join('\n') +
     '\n</urlset>\n'
   );

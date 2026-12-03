@@ -136,3 +136,12 @@ export function createPayphoneClient(baseUrl: string, token: string) {
 export function isApproved(result: Pick<PayphoneConfirmResponse, 'statusCode' | 'transactionStatus'>): boolean {
   return result.statusCode === 3 && String(result.transactionStatus).toLowerCase() === 'approved';
 }
+
+/** PayPhone a veces repite la marca ("PayPhone PayPhone") y en pruebas usa cardType "Test". */
+export function normalizeCardBrand(brand?: string | null, cardType?: string | null): string | null {
+  const words = String(brand || '').trim().split(/\s+/).filter(Boolean);
+  const unique = words.filter((w, i) => i === 0 || w.toLowerCase() !== words[i - 1].toLowerCase()).join(' ');
+  const label = unique || null;
+  if (String(cardType || '').toLowerCase() === 'test') return label ? `${label} (prueba)` : 'Tarjeta de prueba';
+  return label;
+}

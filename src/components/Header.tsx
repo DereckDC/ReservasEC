@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, User, LogOut, Shield, Briefcase, Menu, X, Building, TrendingUp, ClipboardList, Settings, Users, FolderTree, Eye, EyeOff, CreditCard, Clock, Store, Inbox, Landmark } from 'lucide-react';
+import { Calendar, User, LogOut, Shield, Briefcase, Menu, X, Building, TrendingUp, ClipboardList, Settings, Users, FolderTree, Eye, EyeOff, CreditCard, Clock, Store, Inbox, Landmark, Building2 } from 'lucide-react';
 import { Profile, Business } from '../types';
 import type { AdminTab, SuperadminTab } from '../App';
 import { motion, AnimatePresence } from 'motion/react';
@@ -403,11 +403,11 @@ export default function Header({
                   </div>
 
                   {/* Panel de Control de Negocio (Admin) */}
-                  {currentUser && (currentUser.role === 'admin' || currentUser.role === 'superadmin' || currentUser.role === 'professional') && (
+                  {currentUser && (currentUser.role === 'admin' || currentUser.role === 'branch_admin' || currentUser.role === 'superadmin' || currentUser.role === 'professional') && (
                     <div className="space-y-1 pt-3 border-t border-[#2d333b]/40">
                       <span className="text-[9px] font-bold text-[#c5a059] uppercase tracking-wider block mb-1.5 px-1 flex items-center gap-1">
                         <Briefcase className="w-3.5 h-3.5 text-[#c5a059]" />
-                        <span>{currentUser.role === 'professional' ? 'Panel de Profesional' : 'Panel de Negocio'}</span>
+                        <span>{currentUser.role === 'professional' ? 'Panel de Profesional' : currentUser.role === 'branch_admin' ? 'Panel de Sucursal' : 'Panel de Negocio'}</span>
                       </span>
 
                       {currentUser.role !== 'professional' && (
@@ -438,6 +438,7 @@ export default function Header({
 
                       {currentUser.role !== 'professional' && (
                         <>
+                          {currentUser.role !== 'branch_admin' && (
                           <button
                             onClick={() => { onNavigate('admin'); setAdminTab('services'); setShowSidebar(false); }}
                             className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border text-left ${
@@ -449,6 +450,7 @@ export default function Header({
                             <Briefcase className="w-4 h-4 shrink-0 text-[#c5a059]" />
                             <span>Servicios</span>
                           </button>
+                          )}
 
                           <button
                             onClick={() => { onNavigate('admin'); setAdminTab('professionals'); setShowSidebar(false); }}
@@ -462,6 +464,7 @@ export default function Header({
                             <span>Profesionales</span>
                           </button>
 
+                          {currentUser.role !== 'branch_admin' && (
                           <button
                             onClick={() => { onNavigate('admin'); setAdminTab('info'); setShowSidebar(false); }}
                             className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border text-left ${
@@ -473,12 +476,14 @@ export default function Header({
                             <Settings className="w-4 h-4 shrink-0 text-[#c5a059]" />
                             <span>Perfil & Certificados</span>
                           </button>
+                          )}
 
                           {([
-                            { tab: 'schedule', label: 'Agenda & Equipo', Icon: Clock },
+                            { tab: 'branches', label: 'Sucursales', Icon: Building2 },
+                            { tab: 'schedule', label: currentUser.role === 'branch_admin' ? 'Feriados' : 'Agenda & Equipo', Icon: Clock },
                             { tab: 'payments', label: 'Pagos PayPhone', Icon: CreditCard },
                             { tab: 'billing', label: 'Facturación SRI', Icon: Landmark },
-                          ] as const).map(({ tab, label, Icon }) => (
+                          ] as const).filter(({ tab }) => currentUser.role !== 'branch_admin' || tab === 'schedule').map(({ tab, label, Icon }) => (
                             <button
                               key={tab}
                               onClick={() => { onNavigate('admin'); setAdminTab(tab); setShowSidebar(false); }}

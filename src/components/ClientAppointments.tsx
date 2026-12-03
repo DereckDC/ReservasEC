@@ -4,7 +4,8 @@ import { db } from '../lib/db';
 import { Appointment, Profile, SriIdType } from '../types';
 import { validarIdentificacion } from '../../server/lib/sri/identificacion';
 import { downloadTicket } from '../lib/ticket';
-import { money, PAYMENT_STATUS_LABELS, STATUS_STYLES, statusLabel } from '../lib/format';
+import { balanceDue, money, NO_REFUND_NOTICE, PAYMENT_STATUS_LABELS, STATUS_STYLES, statusLabel } from '../lib/format';
+import ConfirmDialog from './ConfirmDialog';
 
 /** Datos con los que el negocio emitirá la factura electrónica (si no hay, se factura a consumidor final). */
 function BillingDataForm({ currentUser }: { currentUser: Profile }) {
@@ -74,6 +75,7 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Appointment | null>(null);
 
   const loadAppointments = async () => {
     try {
@@ -93,15 +95,15 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
     loadAppointments();
   }, [currentUser.id]);
 
-  const handleCancelBooking = async (apt: Appointment) => {
-    const reason = prompt('¿Deseas cancelar esta reserva? Puedes indicar el motivo (opcional):', '');
-    if (reason === null) return;
+  const handleCancelBooking = async (apt: Appointment, reason: string) => {
     try {
       setBusyId(apt.id);
       setError(null);
       await db.cancelAppointment(apt.id, reason);
+      setCancelTarget(null);
       await loadAppointments();
     } catch (err: any) {
+      setCancelTarget(null);
       setError(err.message || 'No se pudo cancelar la reserva.');
     } finally {
       setBusyId(null);
@@ -157,6 +159,35 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
 
       <BillingDataForm currentUser={currentUser} />
 
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title="¿Cancelar esta reserva?"
+        tone="danger"
+        confirmLabel="Sí, cancelar reserva"
+        cancelLabel="No, mantenerla"
+        inputLabel="Motivo (opcional)"
+        inputPlaceholder="Ej. no podré asistir"
+        busy={Boolean(cancelTarget && busyId === cancelTarget.id)}
+        onCancel={() => setCancelTarget(null)}
+        onConfirm={(reason) => cancelTarget && handleCancelBooking(cancelTarget, reason)}
+      >
+        {cancelTarget && (
+          <>
+            <p>
+              {cancelTarget.service_name} · {cancelTarget.appointment_date} a las {cancelTarget.start_time}
+            </p>
+            {Number(cancelTarget.amount_paid || 0) > 0 ? (
+              <p className="text-amber-300 font-semibold">
+                Ya pagaste {money(cancelTarget.amount_paid)}. {NO_REFUND_NOTICE}
+              </p>
+            ) : cancelTarget.status === 'awaiting_payment' ? (
+              <p>Aún no has pagado: el horario se liberará para otros clientes.</p>
+            ) : null}
+            <p className="text-[#e2e8f0]/50">Solo puedes cancelar con la anticipación que fija el negocio; después debes contactarlo.</p>
+          </>
+        )}
+      </ConfirmDialog>
+
       {error && (
         <div className="bg-red-950/30 border border-red-900/50 text-red-300 text-xs p-3.5 rounded-xl flex items-center gap-2" role="alert">
           <AlertCircle className="w-4 h-4 shrink-0" />
@@ -183,6 +214,7 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
             const canPay = apt.status === 'awaiting_payment' && !paymentExpired;
             const isCancellable = ['pending', 'reserved', 'awaiting_payment'].includes(apt.status);
             const showPayment = apt.payment_status && apt.payment_status !== 'not_required';
+            const balance = ['reserved', 'pending'].includes(apt.status) ? balanceDue(apt) : 0;
 
             return (
               <div
@@ -193,6 +225,7 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="bg-[#0f1115] text-[#c5a059] border border-[#2d333b] font-bold text-[9px] px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                       {apt.business_name}
+                      {apt.branch_name && apt.branch_name !== 'Principal' ? ` · ${apt.branch_name}` : ''}
                     </span>
                     <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold border uppercase ${STATUS_STYLES[apt.status] || ''}`}>
                       {apt.status === 'awaiting_payment' && paymentExpired ? 'Pago vencido' : statusLabel(apt.status)}
@@ -219,6 +252,16 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
                     </p>
                   )}
 
+                  {canPay && (
+                    <p className="text-[10px] text-[#e2e8f0]/50">{NO_REFUND_NOTICE}</p>
+                  )}
+
+                  {balance > 0 && (
+                    <p className="text-[11px] text-amber-200/90">
+                      Abonaste {money(apt.amount_paid)}. Saldo pendiente: <strong>{money(balance)}</strong> — págalo en el local o en línea aquí.
+                    </p>
+                  )}
+
                   {apt.notes && (
                     <p className="text-[11px] text-[#e2e8f0]/60 bg-[#0f1115] p-2.5 rounded-lg border border-[#2d333b] leading-relaxed break-words">
                       📝 <strong className="text-[#e2e8f0]">Tus notas:</strong> "{apt.notes}"
@@ -238,6 +281,17 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
                     </button>
                   )}
 
+                  {balance > 0 && (
+                    <button
+                      onClick={() => handlePay(apt)}
+                      disabled={busyId === apt.id}
+                      className="bg-[#c5a059] hover:bg-[#b08d4a] disabled:opacity-60 text-[#0f1115] text-xs font-bold px-3.5 py-2 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>{busyId === apt.id ? 'Abriendo…' : `Pagar saldo ${money(balance)}`}</span>
+                    </button>
+                  )}
+
                   <button
                     onClick={() => downloadTicket(apt)}
                     className="bg-[#c5a059]/10 hover:bg-[#c5a059] hover:text-[#0f1115] text-[#c5a059] border border-[#c5a059]/30 text-xs font-bold px-3 py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer"
@@ -249,7 +303,7 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
 
                   {isCancellable && (
                     <button
-                      onClick={() => handleCancelBooking(apt)}
+                      onClick={() => setCancelTarget(apt)}
                       disabled={busyId === apt.id}
                       className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-xs font-bold px-3.5 py-2 rounded-lg flex items-center justify-center gap-1 transition-colors cursor-pointer"
                     >

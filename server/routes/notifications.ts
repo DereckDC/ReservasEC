@@ -9,7 +9,7 @@ export async function loadAppointmentForEmail(appointmentId: string) {
     .from('appointments')
     .select(`
       id, business_id, client_id, appointment_date, start_time, status, notes, price_at_booking, payment_status,
-      client:profiles(email, full_name),
+      client:profiles!appointments_client_id_fkey(email, full_name),
       service:services(name, price),
       professional:professionals(name),
       business:businesses(name)

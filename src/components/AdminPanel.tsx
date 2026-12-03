@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  TrendingUp, Calendar as CalendarIcon, ClipboardList, Briefcase, Users, Info, Plus, Edit2, Trash2, 
+import {
+  TrendingUp, Calendar as CalendarIcon, ClipboardList, Briefcase, Users, Info, Plus, Edit2, Trash2,
   Check, X, Award, MapPin, Phone, Star, DollarSign, Activity, Settings, PieChart as PieIcon, Download,
-  Image as ImageIcon, FileText, Upload, Link, ChevronDown, ChevronRight
+  Image as ImageIcon, FileText, Upload, Link, ChevronDown, ChevronRight, Banknote
 } from 'lucide-react';
-import { 
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, 
-  PieChart, Pie, Cell 
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+  PieChart, Pie, Cell
 } from 'recharts';
 import { db } from '../lib/db';
 import { fileToBase64Optimized } from '../lib/imageUtils';
@@ -15,10 +15,15 @@ import {
 } from '../types';
 import type { AdminTab } from '../App';
 import { downloadTicket } from '../lib/ticket';
-import { PAYMENT_STATUS_LABELS, statusLabel } from '../lib/format';
+import { BALANCE_METHOD_LABELS, balanceDue, money, PAYMENT_STATUS_LABELS, statusLabel } from '../lib/format';
+import ConfirmDialog from './ConfirmDialog';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import PaymentSettingsPanel from './PaymentSettingsPanel';
 import ScheduleSettingsPanel from './ScheduleSettingsPanel';
+import BranchesPanel from './BranchesPanel';
+import SubscriptionBanner from './SubscriptionBanner';
+import ProfessionalScheduleEditor, { validateSchedule } from './ProfessionalScheduleEditor';
+import type { Branch, ProfessionalSchedule } from '../types';
 import BillingPanel from './BillingPanel';
 
 const AVATAR_PRESETS = [
@@ -41,19 +46,19 @@ interface AdminPanelProps {
   onChangeBusinessId?: (id: string) => void;
 }
 
-export default function AdminPanel({ 
-  businessId, 
-  currentUser, 
+export default function AdminPanel({
+  businessId,
+  currentUser,
   onNavigateBack,
   activeTab: controlledActiveTab,
   setActiveTab: controlledSetActiveTab,
   onChangeBusinessId
 }: AdminPanelProps) {
   const [localActiveTab, setLocalActiveTab] = useState<AdminTab>('analytics');
-  
+
   const activeTab = controlledActiveTab !== undefined ? controlledActiveTab : localActiveTab;
   const setActiveTab = controlledSetActiveTab !== undefined ? controlledSetActiveTab : setLocalActiveTab;
-  
+
   // Datos del negocio
   const [business, setBusiness] = useState<Business | null>(null);
   const [allBusinesses, setAllBusinesses] = useState<Business[]>([]);
@@ -61,6 +66,17 @@ export default function AdminPanel({
   const [categories, setCategories] = useState<Category[]>([]);
   const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [schedules, setSchedules] = useState<ProfessionalSchedule[]>([]);
+  const [editingSchedule, setEditingSchedule] = useState<ProfessionalSchedule[]>([]);
+  const isBranchAdmin = currentUser.role === 'branch_admin';
+  const BRANCH_ADMIN_TABS = ['analytics', 'appointments', 'professionals', 'schedule'];
+  const tab = isBranchAdmin && !BRANCH_ADMIN_TABS.includes(activeTab) ? 'appointments' : activeTab;
+  // '' = todas las sucursales (dueño/admin). El admin de sucursal queda fijo en la suya.
+  const [branchFilter, setBranchFilter] = useState<string>(isBranchAdmin ? currentUser.branch_id || '' : '');
+  const activeBranches = branches.filter((b) => b.is_active);
+  const defaultBranchId = branchFilter || activeBranches.find((b) => b.is_main)?.id || activeBranches[0]?.id || '';
+  const branchName = (id?: string | null) => branches.find((b) => b.id === id)?.name || '';
   const [profilesList, setProfilesList] = useState<Profile[]>([]);
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [professionalProfiles, setProfessionalProfiles] = useState<Profile[]>([]);
@@ -95,6 +111,10 @@ export default function AdminPanel({
 
   // Cita Manual
   const [showManualBookingModal, setShowManualBookingModal] = useState(false);
+  const [cancelAptTarget, setCancelAptTarget] = useState<Appointment | null>(null);
+  const [balanceTarget, setBalanceTarget] = useState<Appointment | null>(null);
+  const [balanceMethod, setBalanceMethod] = useState<'cash' | 'transfer' | 'card'>('cash');
+  const [aptActionBusy, setAptActionBusy] = useState(false);
   const [manualBookingForm, setManualBookingForm] = useState({
     clientType: 'manual',
     selectedClientId: '',
@@ -105,7 +125,8 @@ export default function AdminPanel({
     selectedProfessionalId: '',
     appointmentDate: '',
     startTime: '',
-    notes: ''
+    notes: '',
+    branchId: ''
   });
 
   // Edición de información del negocio
@@ -137,10 +158,10 @@ export default function AdminPanel({
     try {
       const allBiz = await db.getBusinesses();
       setAllBusinesses(allBiz);
-      
+
       let activeId = businessId;
       let current = allBiz.find(b => b.id === activeId);
-      
+
       // Solo el súper admin puede saltar a otro negocio si el seleccionado no existe.
       // Un administrador SIEMPRE trabaja sobre su propio negocio (multi-tenant).
       if (!current && allBiz.length > 0 && currentUser.role === 'superadmin') {
@@ -150,7 +171,7 @@ export default function AdminPanel({
           onChangeBusinessId(activeId);
         }
       }
-      
+
       if (current) {
         setBusiness(current);
         setBizForm(current);
@@ -167,6 +188,10 @@ export default function AdminPanel({
 
       const profs = await db.getProfessionals(activeId);
       setProfessionals(profs);
+
+      const [brs, sch] = await Promise.all([db.getBranches(activeId), db.getSchedules(profs.map((pr) => pr.id))]);
+      setBranches(brs);
+      setSchedules(sch);
 
       // Firma: getAppointments(businessId, clientId, professionalId).
       // Un profesional solo ve las citas de su propia ficha.
@@ -243,33 +268,48 @@ export default function AdminPanel({
     if (!editingProfessional || !editingProfessional.name) return;
 
     try {
-      if (editingProfessional.break_start && editingProfessional.break_end && editingProfessional.break_end <= editingProfessional.break_start) {
-        alert('El fin del descanso debe ser posterior a su inicio.');
+      const scheduleError = validateSchedule(editingSchedule, activeBranches);
+      if (scheduleError) {
+        alert(scheduleError);
         return;
       }
-      if ((editingProfessional.work_end_time || '18:00') <= (editingProfessional.work_start_time || '09:00')) {
-        alert('La hora de salida debe ser posterior a la hora de entrada.');
+      if (editingSchedule.length === 0 && !confirm('El profesional no tiene días de atención asignados. ¿Guardar de todos modos?')) {
         return;
       }
+      // Campos heredados (compatibilidad): se derivan del horario por sucursal
+      const firstRow = editingSchedule[0];
+      const legacy = {
+        work_start_time: firstRow?.start_time || '09:00',
+        work_end_time: firstRow?.end_time || '18:00',
+        work_days: Array.from(new Set<number>(editingSchedule.map((r) => r.weekday))).sort(),
+        break_start: firstRow?.break_start || null,
+        break_end: firstRow?.break_end || null,
+      };
 
+      let professionalId = editingProfessional.id;
       if (editingProfessional.id) {
-        await db.updateProfessional(editingProfessional.id, editingProfessional);
+        await db.updateProfessional(editingProfessional.id, { ...editingProfessional, ...legacy });
       } else {
-        await db.createProfessional({
+        const created = await db.createProfessional({
           business_id: businessId,
           name: editingProfessional.name,
           email: editingProfessional.email || '',
           specialty: editingProfessional.specialty || '',
           avatar_url: editingProfessional.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop',
-          work_start_time: editingProfessional.work_start_time || '09:00',
-          work_end_time: editingProfessional.work_end_time || '18:00',
-          work_days: editingProfessional.work_days || [1, 2, 3, 4, 5],
+          ...legacy,
           service_ids: editingProfessional.service_ids || [],
-          break_start: editingProfessional.break_start || null,
-          break_end: editingProfessional.break_end || null,
           user_id: editingProfessional.user_id
         });
+        professionalId = created.id;
       }
+
+      // Horario por sucursal (el admin de sucursal solo modifica la suya)
+      const editableIds = isBranchAdmin ? [currentUser.branch_id || ''] : activeBranches.map((b) => b.id);
+      await db.saveProfessionalSchedules(
+        professionalId!,
+        editableIds,
+        editingSchedule.filter((r) => editableIds.includes(r.branch_id))
+      );
 
       // Cuenta vinculada: darle acceso al panel de ESTE negocio (membresía), sin tocar otros negocios.
       // Si ya es administrador del negocio, conserva su rol.
@@ -326,11 +366,11 @@ export default function AdminPanel({
 
   const handleSaveManualBooking = async (e: React.FormEvent) => {
     e.preventDefault();
-    const { 
-      clientType, selectedClientId, clientName, clientEmail, clientPhone, 
-      selectedServiceId, selectedProfessionalId, appointmentDate, startTime, notes 
+    const {
+      clientType, selectedClientId, clientName, clientEmail, clientPhone,
+      selectedServiceId, selectedProfessionalId, appointmentDate, startTime, notes
     } = manualBookingForm;
-    
+
     if (!selectedServiceId || !selectedProfessionalId || !appointmentDate || !startTime) {
       alert('Por favor completa todos los campos requeridos para la reserva.');
       return;
@@ -366,6 +406,7 @@ export default function AdminPanel({
         professionalId: selectedProfessionalId,
         date: appointmentDate,
         startTime,
+        branchId: manualBookingForm.branchId || defaultBranchId,
         notes: finalNotes,
         clientId
       });
@@ -383,7 +424,8 @@ export default function AdminPanel({
         selectedProfessionalId: '',
         appointmentDate: '',
         startTime: '',
-        notes: ''
+        notes: '',
+        branchId: ''
       });
       await loadBusinessData();
     } catch (err: any) {
@@ -403,14 +445,32 @@ export default function AdminPanel({
     }
   };
 
-  const handleCancelApt = async (id: string) => {
-    const reason = prompt('Motivo de la cancelación (opcional):', '');
-    if (reason === null) return;
+  const handleCancelApt = async (id: string, reason: string) => {
     try {
+      setAptActionBusy(true);
       await db.cancelAppointment(id, reason);
+      setCancelAptTarget(null);
       await loadBusinessData();
     } catch (err: any) {
+      setCancelAptTarget(null);
       alert('No se pudo cancelar la cita: ' + (err.message || err));
+    } finally {
+      setAptActionBusy(false);
+    }
+  };
+
+  const handleMarkBalancePaid = async () => {
+    if (!balanceTarget) return;
+    try {
+      setAptActionBusy(true);
+      await db.markBalancePaid(balanceTarget.id, balanceMethod);
+      setBalanceTarget(null);
+      await loadBusinessData();
+    } catch (err: any) {
+      setBalanceTarget(null);
+      alert('No se pudo registrar el pago del saldo: ' + (err.message || err));
+    } finally {
+      setAptActionBusy(false);
     }
   };
 
@@ -494,7 +554,7 @@ export default function AdminPanel({
     if (!business) return;
     const currentCerts = bizForm.certificates || [];
     const updatedCerts = [...currentCerts, newCert];
-    
+
     setBizForm({ ...bizForm, certificates: updatedCerts });
     setNewCert({ title: '', institution: '', year: '' });
     setCertSource('none');
@@ -592,14 +652,65 @@ export default function AdminPanel({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-slate-900" id="admin-panel">
+      <ConfirmDialog
+        open={Boolean(cancelAptTarget)}
+        title="¿Cancelar esta cita?"
+        tone="danger"
+        confirmLabel="Sí, cancelar cita"
+        inputLabel="Motivo (opcional)"
+        inputPlaceholder="Se enviará en el aviso al cliente"
+        busy={aptActionBusy}
+        onCancel={() => setCancelAptTarget(null)}
+        onConfirm={(reason) => cancelAptTarget && handleCancelApt(cancelAptTarget.id, reason)}
+      >
+        {cancelAptTarget && (
+          <>
+            <p>{cancelAptTarget.client_name} · {cancelAptTarget.service_name} · {cancelAptTarget.appointment_date} {cancelAptTarget.start_time}</p>
+            {Number(cancelAptTarget.amount_paid || 0) > 0 && (
+              <p className="text-amber-300 font-semibold">
+                El cliente pagó {money(cancelAptTarget.amount_paid)} en línea. Cancelar no devuelve el dinero; si quieres devolverlo, usa "Reembolsar" en Pagos PayPhone (solo el mismo día del pago).
+              </p>
+            )}
+          </>
+        )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(balanceTarget)}
+        title={balanceTarget ? `Registrar pago del saldo: ${money(balanceDue(balanceTarget))}` : ''}
+        confirmLabel="Marcar como pagado"
+        busy={aptActionBusy}
+        onCancel={() => setBalanceTarget(null)}
+        onConfirm={handleMarkBalancePaid}
+      >
+        {balanceTarget && (
+          <>
+            <p>{balanceTarget.client_name} · {balanceTarget.service_name} · {balanceTarget.appointment_date} {balanceTarget.start_time}</p>
+            <p>Valor {money(balanceTarget.price_at_booking)} · abonado en línea {money(balanceTarget.amount_paid)} · saldo {money(balanceDue(balanceTarget))}</p>
+            <label className="block space-y-1.5 pt-1">
+              <span className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">¿Cómo pagó el cliente?</span>
+              <select
+                value={balanceMethod}
+                onChange={(e) => setBalanceMethod(e.target.value as 'cash' | 'transfer' | 'card')}
+                className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5"
+              >
+                <option value="cash">Efectivo</option>
+                <option value="transfer">Transferencia</option>
+                <option value="card">Tarjeta en el local</option>
+              </select>
+            </label>
+          </>
+        )}
+      </ConfirmDialog>
       {/* Cabecera */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-5 mb-6 gap-4">
-        <div>
+        <div>
+
           <h1 className="font-display italic font-bold text-3xl text-[#c5a059] tracking-tight">
             {business?.name || 'Administración de Negocio'}
           </h1>
           <p className="text-slate-600 text-sm mt-1">Sincroniza agendas, edita servicios, profesionales y mide el rendimiento en tiempo real.</p>
-          
+
           {currentUser.role === 'superadmin' && (
             <div className="mt-3 flex items-center gap-2">
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Gestionando Empresa:</span>
@@ -628,37 +739,83 @@ export default function AdminPanel({
         </div>
       </div>
 
+      {business && !isBranchAdmin && currentUser.role !== 'professional' && <SubscriptionBanner business={business} />}
+
+      {/* Selector de sucursal */}
+      {activeBranches.length > 1 && (
+        <div className="mb-6 flex flex-wrap items-center gap-2" id="admin-branch-filter">
+          <span className="text-xs font-semibold text-slate-500">Sucursal:</span>
+          {isBranchAdmin ? (
+            <span className="text-xs font-bold bg-[#c5a059]/15 text-[#c5a059] border border-[#c5a059]/30 rounded-full px-3 py-1">
+              {branchName(branchFilter)}
+            </span>
+          ) : (
+            <>
+              <button
+                onClick={() => setBranchFilter('')}
+                className={`text-xs font-bold rounded-full px-3 py-1 border ${branchFilter === '' ? 'bg-[#c5a059] text-[#0f1115] border-[#c5a059]' : 'bg-white text-slate-700 border-slate-300'}`}
+              >
+                Todas
+              </button>
+              {activeBranches.map((b) => (
+                <button
+                  key={b.id}
+                  onClick={() => setBranchFilter(b.id)}
+                  className={`text-xs font-bold rounded-full px-3 py-1 border ${branchFilter === b.id ? 'bg-[#c5a059] text-[#0f1115] border-[#c5a059]' : 'bg-white text-slate-700 border-slate-300'}`}
+                >
+                  {b.name}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+
       {/* CONTENIDO DEL TAB */}
       <div className="space-y-6" id="admin-tab-content">
-        
+
         {/* TAB 1: ANALÍTICAS */}
-        {activeTab === 'analytics' && business && (
-          <AnalyticsDashboard businessId={business.id} services={services} professionals={professionals} />
+        {tab === 'analytics' && business && (
+          <AnalyticsDashboard
+            businessId={business.id}
+            branchId={branchFilter || undefined}
+            showBranchBreakdown={!branchFilter && activeBranches.length > 1}
+            services={services}
+            professionals={professionals}
+          />
+        )}
+
+        {/* TAB: SUCURSALES Y SERVICIOS POR SUCURSAL */}
+        {tab === 'branches' && business && (
+          <BranchesPanel business={business} services={services} onChanged={loadBusinessData} />
         )}
 
         {/* TAB: REGLAS DE AGENDA, FERIADOS Y EQUIPO */}
-        {activeTab === 'schedule' && business && (
+        {tab === 'schedule' && business && (
           <ScheduleSettingsPanel
             business={business}
             professionals={professionals}
+            branches={branches}
+            restrictToBranchId={isBranchAdmin ? currentUser.branch_id : null}
             canManageTeam={currentUser.role === 'admin' || currentUser.role === 'superadmin'}
             onSaved={loadBusinessData}
           />
         )}
 
         {/* TAB: FACTURACIÓN ELECTRÓNICA SRI Y DECLARACIONES */}
-        {activeTab === 'billing' && business && (
+        {tab === 'billing' && business && (
           <BillingPanel business={business} appointments={appointments} onChanged={loadBusinessData} />
         )}
 
         {/* TAB: PAGOS PAYPHONE */}
-        {activeTab === 'payments' && business && (
+        {tab === 'payments' && business && (
           <PaymentSettingsPanel businessId={business.id} services={services} onServicesChanged={loadBusinessData} />
         )}
 
         {/* TAB 2: GESTIÓN DE CITAS */}
-        {activeTab === 'appointments' && (() => {
+        {tab === 'appointments' && (() => {
           const filteredAppointments = appointments.filter(apt => {
+            if (branchFilter && apt.branch_id !== branchFilter) return false;
             if (aptFilter === 'pending') {
               return apt.status === 'pending' || apt.status === 'confirmed' || apt.status === 'reserved';
             }
@@ -676,8 +833,8 @@ export default function AdminPanel({
                     {currentUser.role === 'professional' ? 'Mis Citas Registradas' : 'Agenda Sincronizada Multi-Profesional'}
                   </h3>
                   <p className="text-xs text-[#e2e8f0]/60 mt-1">
-                    {currentUser.role === 'professional' 
-                      ? 'Revisa tus citas asignadas, atiende a tus pacientes y gestiona sus fichas clínicas.' 
+                    {currentUser.role === 'professional'
+                      ? 'Revisa tus citas asignadas, atiende a tus pacientes y gestiona sus fichas clínicas.'
                       : 'Monitorea y cambia estados en tiempo real. Los cambios activan avisos automatizados.'}
                   </p>
                 </div>
@@ -785,6 +942,16 @@ export default function AdminPanel({
                                 {PAYMENT_STATUS_LABELS[apt.payment_status]}
                               </span>
                             )}
+                            {balanceDue(apt) > 0 && !['cancelled', 'expired'].includes(apt.status) && (
+                              <span className="block mt-1 text-[10px] text-amber-300 font-bold">
+                                Abonó {money(apt.amount_paid)} · falta {money(balanceDue(apt))}
+                              </span>
+                            )}
+                            {apt.payment_status === 'paid' && apt.balance_payment_method && (
+                              <span className="block mt-1 text-[9px] text-emerald-300/80">
+                                Saldo: {BALANCE_METHOD_LABELS[apt.balance_payment_method]}
+                              </span>
+                            )}
                           </td>
                           <td className="p-4 text-right">
                             <div className="flex gap-1.5 justify-end items-center">
@@ -797,6 +964,17 @@ export default function AdminPanel({
                                 >
                                   <FileText className="w-3.5 h-3.5 text-blue-400" />
                                   <span>{apt.status === 'attended' || apt.status === 'completed' ? 'Ver Ficha' : 'Atender / Ficha'}</span>
+                                </button>
+                              )}
+
+                              {balanceDue(apt) > 0 && !['cancelled', 'expired'].includes(apt.status) && (
+                                <button
+                                  onClick={() => { setBalanceMethod('cash'); setBalanceTarget(apt); }}
+                                  className="bg-amber-500/15 text-amber-300 border border-amber-500/35 px-2 py-1 rounded hover:bg-amber-500/25 flex items-center gap-1 text-[10px] font-bold"
+                                  title="El cliente pagó el saldo en el local"
+                                >
+                                  <Banknote className="w-3.5 h-3.5" />
+                                  <span>Cobrar saldo</span>
                                 </button>
                               )}
 
@@ -818,7 +996,7 @@ export default function AdminPanel({
                                   <span>Reservar</span>
                                 </button>
                               )}
-                              
+
                               {currentUser.role !== 'professional' && (apt.status === 'confirmed' || apt.status === 'reserved') && (
                                 <button
                                   onClick={() => handleUpdateAptStatus(apt.id, 'attended')}
@@ -842,7 +1020,7 @@ export default function AdminPanel({
 
                               {['pending', 'reserved', 'confirmed', 'awaiting_payment'].includes(apt.status) && (
                                 <button
-                                  onClick={() => handleCancelApt(apt.id)}
+                                  onClick={() => setCancelAptTarget(apt)}
                                   className="bg-red-500/10 text-red-400 border border-red-500/20 p-1 rounded hover:bg-red-500/20"
                                   title="Cancelar Cita"
                                 >
@@ -862,7 +1040,7 @@ export default function AdminPanel({
         })()}
 
         {/* TAB 3: GESTIÓN DE SERVICIOS */}
-        {activeTab === 'services' && (
+        {tab === 'services' && (
           <div className="space-y-4 animate-in fade-in duration-200">
             <div className="flex justify-between items-center bg-[#1c2128] p-5 rounded-xl border border-[#2d333b] shadow-xl">
               <div>
@@ -922,7 +1100,7 @@ export default function AdminPanel({
         )}
 
         {/* TAB 4: GESTIÓN DE PROFESIONALES */}
-        {activeTab === 'professionals' && (
+        {tab === 'professionals' && (
           <div className="space-y-4 animate-in fade-in duration-200">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-[#1c2128] p-5 rounded-xl border border-[#2d333b] shadow-xl gap-4">
               <div>
@@ -943,16 +1121,25 @@ export default function AdminPanel({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4" id="professionals-grid">
               {professionals.map((prof) => {
-                const daysName = prof.work_days.map(d => weekDays.find(wd => wd.value === d)?.label).join(', ');
+                const profSchedule = schedules.filter((sch) => sch.professional_id === prof.id);
+                const scheduleByBranch = activeBranches
+                  .map((br) => {
+                    const rows = profSchedule.filter((sch) => sch.branch_id === br.id);
+                    if (!rows.length) return null;
+                    const days = rows.map((r) => weekDays.find((wd) => wd.value === r.weekday)?.label).join(', ');
+                    const hours = Array.from(new Set(rows.map((r) => `${r.start_time} - ${r.end_time}`))).join(' / ');
+                    return { branch: br.name, days, hours };
+                  })
+                  .filter(Boolean) as { branch: string; days: string; hours: string }[];
                 return (
                   <div key={prof.id} className="bg-[#1c2128] border border-[#2d333b] p-5 rounded-xl shadow-xl flex items-start gap-4 hover:border-[#c5a059]/30 transition-all">
-                    <img 
-                      src={prof.avatar_url || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&fit=crop"} 
-                      alt={prof.name} 
+                    <img
+                      src={prof.avatar_url || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&fit=crop"}
+                      alt={prof.name}
                       className="w-14 h-14 rounded-full object-cover border border-[#2d333b] shadow-lg shrink-0"
                       referrerPolicy="no-referrer"
                     />
-                    
+
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex justify-between items-start">
                         <h4 className="font-display italic font-bold text-sm text-[#e2e8f0] truncate">{prof.name}</h4>
@@ -977,10 +1164,10 @@ export default function AdminPanel({
                           </button>
                         </div>
                       </div>
-                      
+
                       <span className="block text-xs font-semibold text-[#c5a059]">{prof.specialty}</span>
                       <span className="block text-[11px] text-[#e2e8f0]/40 font-mono">{prof.email}</span>
-                      
+
                       {prof.user_id ? (
                         <div className="flex items-center gap-1.5 mt-1 text-[10px] text-[#22c55e]/90 font-medium">
                           <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span>
@@ -992,7 +1179,7 @@ export default function AdminPanel({
                           <span>Sin cuenta de acceso enlazada</span>
                         </div>
                       )}
-                      
+
                       <div className="border-t border-[#2d333b] pt-2 mt-2">
                         <span className="block text-[9px] text-[#e2e8f0]/40 uppercase font-bold tracking-wider mb-1">Servicios Enlazados</span>
                         <div className="flex flex-wrap gap-1">
@@ -1010,12 +1197,20 @@ export default function AdminPanel({
 
                       <div className="border-t border-[#2d333b] pt-2 mt-2">
                         <span className="block text-[9px] text-[#e2e8f0]/40 uppercase font-bold tracking-wider">Jornada Operacional</span>
-                        <div className="flex justify-between items-center mt-1">
-                          <span className="text-[11px] font-semibold text-[#e2e8f0]/70">{daysName}</span>
-                          <span className="text-[11px] font-mono font-bold bg-[#0f1115] border border-[#2d333b] text-[#c5a059] px-2 py-0.5 rounded">
-                            {prof.work_start_time} - {prof.work_end_time}
-                          </span>
-                        </div>
+                        {scheduleByBranch.length === 0 && (
+                          <span className="block mt-1 text-[11px] italic text-amber-300/80">Sin horario asignado</span>
+                        )}
+                        {scheduleByBranch.map((row) => (
+                          <div key={row.branch} className="flex justify-between items-center mt-1 gap-2">
+                            <span className="text-[11px] font-semibold text-[#e2e8f0]/70 min-w-0 truncate">
+                              {activeBranches.length > 1 && <strong className="text-[#e2e8f0]">{row.branch}: </strong>}
+                              {row.days}
+                            </span>
+                            <span className="text-[11px] font-mono font-bold bg-[#0f1115] border border-[#2d333b] text-[#c5a059] px-2 py-0.5 rounded shrink-0">
+                              {row.hours}
+                            </span>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -1026,7 +1221,7 @@ export default function AdminPanel({
         )}
 
         {/* TAB 5: PERFIL E INFORMACIÓN DEL NEGOCIO */}
-        {activeTab === 'info' && (
+        {tab === 'info' && (
           <form onSubmit={handleSaveBusinessInfo} className="space-y-6 animate-in fade-in duration-200">
             {/* Información General */}
             <div className="bg-[#1c2128] p-6 rounded-xl border border-[#2d333b] shadow-xl space-y-4">
@@ -1276,16 +1471,16 @@ export default function AdminPanel({
                     {(bizForm.gallery_urls || []).map((url, idx) => {
                       const isCover = bizForm.cover_url === url;
                       return (
-                        <div 
-                          key={idx} 
+                        <div
+                          key={idx}
                           className={`relative aspect-video rounded-lg overflow-hidden border transition-all group ${
-                            isCover 
-                              ? 'border-[#c5a059] ring-2 ring-[#c5a059]/50 shadow-md' 
+                            isCover
+                              ? 'border-[#c5a059] ring-2 ring-[#c5a059]/50 shadow-md'
                               : 'border-[#2d333b] hover:border-[#c5a059]/40'
                           }`}
                         >
                           <img src={url} alt={`Galería ${idx + 1}`} className="w-full h-full object-cover" />
-                          
+
                           {/* Badge de Portada */}
                           {isCover ? (
                             <div className="absolute top-1.5 left-1.5 z-10 bg-[#c5a059] text-[#0f1115] text-[9px] font-extrabold px-1.5 py-0.5 rounded shadow flex items-center gap-1">
@@ -1588,8 +1783,8 @@ export default function AdminPanel({
                     type="button"
                     onClick={() => setSrvGalleryMode('upload')}
                     className={`flex-1 text-center py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                      srvGalleryMode === 'upload' 
-                        ? 'bg-[#c5a059] text-[#0f1115]' 
+                      srvGalleryMode === 'upload'
+                        ? 'bg-[#c5a059] text-[#0f1115]'
                         : 'text-[#e2e8f0]/60 hover:text-[#e2e8f0]'
                     }`}
                   >
@@ -1599,8 +1794,8 @@ export default function AdminPanel({
                     type="button"
                     onClick={() => setSrvGalleryMode('link')}
                     className={`flex-1 text-center py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                      srvGalleryMode === 'link' 
-                        ? 'bg-[#c5a059] text-[#0f1115]' 
+                      srvGalleryMode === 'link'
+                        ? 'bg-[#c5a059] text-[#0f1115]'
                         : 'text-[#e2e8f0]/60 hover:text-[#e2e8f0]'
                     }`}
                   >
@@ -1623,7 +1818,7 @@ export default function AdminPanel({
                             alert(`Solo puedes subir hasta 5 fotos en total. Tienes espacio para ${spaceLeft} más.`);
                           }
                           const filesToProcess = files.slice(0, spaceLeft);
-                          
+
                           const promises = filesToProcess.map(file => handleFileToBase64(file));
 
                           try {
@@ -1816,6 +2011,24 @@ export default function AdminPanel({
                 </div>
               )}
 
+              {/* Sucursal */}
+              {activeBranches.length > 1 && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Sucursal *</label>
+                  <select
+                    required
+                    value={manualBookingForm.branchId || defaultBranchId}
+                    disabled={isBranchAdmin}
+                    onChange={(e) => setManualBookingForm({ ...manualBookingForm, branchId: e.target.value })}
+                    className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none"
+                  >
+                    {activeBranches.map((b) => (
+                      <option key={b.id} value={b.id} className="bg-[#16191f]">{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {/* Servicio y Profesional */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
@@ -1971,7 +2184,7 @@ export default function AdminPanel({
                   className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none"
                 >
                   <option value="" className="bg-[#16191f]">-- Ninguno (Solo Ficha de Profesional) --</option>
-                  
+
                   {/* Profesionales del mismo negocio */}
                   {allProfiles.filter(p => p.role === 'professional' && p.business_id === businessId && (!p.id || !professionals.some(prof => prof.user_id === p.id && prof.id !== editingProfessional.id))).length > 0 && (
                     <optgroup label="Profesionales de este Negocio" className="bg-[#16191f] text-[#c5a059]">
@@ -2015,7 +2228,7 @@ export default function AdminPanel({
                   )}
                 </select>
                 <p className="text-[10px] text-[#e2e8f0]/40 mt-1">
-                  {currentUser.role === 'superadmin' 
+                  {currentUser.role === 'superadmin'
                     ? 'Vincular a un usuario permite que ingrese al sistema para gestionar su agenda personal. Si seleccionas un usuario que no tiene rol profesional, el sistema lo ascenderá automáticamente.'
                     : 'Vincula este profesional a una cuenta de acceso con rol profesional asignada a este mismo negocio.'}
                 </p>
@@ -2046,9 +2259,9 @@ export default function AdminPanel({
                 <div className="flex items-center gap-4">
                   <div className="relative shrink-0">
                     {editingProfessional.avatar_url ? (
-                      <img 
-                        src={editingProfessional.avatar_url} 
-                        alt="Preview" 
+                      <img
+                        src={editingProfessional.avatar_url}
+                        alt="Preview"
                         referrerPolicy="no-referrer"
                         className="w-14 h-14 rounded-full object-cover border-2 border-[#c5a059] shadow-lg bg-[#16191f]"
                       />
@@ -2114,11 +2327,11 @@ export default function AdminPanel({
                             isSelected ? 'border-[#c5a059] ring-2 ring-[#c5a059]/30' : 'border-transparent hover:border-[#2d333b]'
                           }`}
                         >
-                          <img 
-                            src={url} 
-                            alt={`Preset ${idx + 1}`} 
+                          <img
+                            src={url}
+                            alt={`Preset ${idx + 1}`}
                             referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover" 
+                            className="w-full h-full object-cover"
                           />
                         </button>
                       );
@@ -2132,10 +2345,10 @@ export default function AdminPanel({
                       <Upload className="w-5 h-5 text-[#c5a059] mb-1" />
                       <span className="text-[10px] text-[#e2e8f0]/80 font-medium text-center">Seleccionar imagen del dispositivo</span>
                       <span className="text-[9px] text-[#e2e8f0]/40 mt-0.5 text-center">Formatos sugeridos: JPG, PNG, WEBP</span>
-                      <input 
-                        type="file" 
+                      <input
+                        type="file"
                         accept="image/*"
-                        className="hidden" 
+                        className="hidden"
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (file) {
@@ -2165,79 +2378,12 @@ export default function AdminPanel({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Hora Ingreso</label>
-                  <input
-                    type="time"
-                    required
-                    value={editingProfessional.work_start_time || '09:00'}
-                    onChange={(e) => setEditingProfessional({ ...editingProfessional, work_start_time: e.target.value })}
-                    className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Hora Salida</label>
-                  <input
-                    type="time"
-                    required
-                    value={editingProfessional.work_end_time || '18:00'}
-                    onChange={(e) => setEditingProfessional({ ...editingProfessional, work_end_time: e.target.value })}
-                    className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Descanso desde (opcional)</label>
-                  <input
-                    type="time"
-                    value={editingProfessional.break_start || ''}
-                    onChange={(e) => setEditingProfessional({ ...editingProfessional, break_start: e.target.value || null })}
-                    className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Descanso hasta</label>
-                  <input
-                    type="time"
-                    value={editingProfessional.break_end || ''}
-                    onChange={(e) => setEditingProfessional({ ...editingProfessional, break_end: e.target.value || null })}
-                    className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Días de Atención Semanal</label>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {weekDays.map((day) => {
-                    const isSelected = (editingProfessional.work_days || []).includes(day.value);
-                    return (
-                      <button
-                        type="button"
-                        key={day.value}
-                        onClick={() => {
-                          const currentDays = editingProfessional.work_days || [];
-                          const updatedDays = currentDays.includes(day.value)
-                            ? currentDays.filter((d: number) => d !== day.value)
-                            : [...currentDays, day.value].sort();
-                          setEditingProfessional({ ...editingProfessional, work_days: updatedDays });
-                        }}
-                        className={`text-[10px] font-semibold py-1.5 px-3 rounded-full border transition-all ${
-                          isSelected
-                            ? 'bg-[#c5a059] border-[#c5a059] text-[#0f1115] shadow-sm'
-                            : 'bg-[#0f1115] border-[#2d333b] text-[#e2e8f0]/60 hover:bg-white/5'
-                        }`}
-                      >
-                        {day.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <ProfessionalScheduleEditor
+                branches={activeBranches}
+                value={schedules.filter((sch) => sch.professional_id === editingProfessional.id)}
+                onChange={setEditingSchedule}
+                editableBranchIds={isBranchAdmin ? [currentUser.branch_id || ''] : undefined}
+              />
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Servicios Autorizados</label>
@@ -2295,13 +2441,14 @@ export default function AdminPanel({
           <div className="bg-[#16191f] rounded-2xl shadow-2xl border border-[#2d333b] max-w-7xl w-full overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
             {/* Header */}
             <div className="bg-[#0f1115] border-b border-[#2d333b] p-5 flex justify-between items-start">
-              <div>
+              <div>
+
                 <h3 className="font-display italic font-bold text-lg text-white">Atención & Historial Clínico</h3>
                 <p className="text-[#e2e8f0]/50 text-[11px] mt-0.5">
                   Paciente: <span className="font-bold text-[#e2e8f0]">{attendingApt.client_name}</span> &bull; Cita: <span className="font-mono text-[#c5a059]">{attendingApt.appointment_date} ({attendingApt.start_time})</span>
                 </p>
               </div>
-              <button 
+              <button
                 onClick={() => { setShowHistoryModal(false); setAttendingApt(null); }}
                 className="text-[#e2e8f0]/40 hover:text-white p-1 rounded-lg border border-transparent hover:border-[#2d333b] transition-all cursor-pointer"
               >
@@ -2311,7 +2458,7 @@ export default function AdminPanel({
 
             {/* Dos Columnas: Izquierda (Historial Previo), Derecha (Formulario de Atención Nueva si no está atendida) */}
             <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 bg-[#13161c]">
-              
+
               {/* HISTORIAL PREVIO (Columna Izquierda) */}
               <div className="lg:col-span-6 flex flex-col space-y-4">
                 <span className="text-xs font-bold text-[#c5a059] uppercase tracking-wider block border-b border-[#2d333b] pb-2">
@@ -2334,8 +2481,8 @@ export default function AdminPanel({
                       const uniqueKey = item.id || idx.toString();
                       const isExpanded = !!expandedHistoryRecords[uniqueKey];
                       return (
-                        <div 
-                          key={uniqueKey} 
+                        <div
+                          key={uniqueKey}
                           className="bg-[#1c2128] border border-[#2d333b] rounded-xl overflow-hidden shadow-lg hover:border-[#c5a059]/20 transition-all"
                         >
                           {/* Encabezado del registro clickeable */}
@@ -2370,19 +2517,19 @@ export default function AdminPanel({
                             <div className="p-4 border-t border-[#2d333b]/60 space-y-3.5 bg-[#13161c]/50 animate-in fade-in slide-in-from-top-1 duration-150">
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed text-[#e2e8f0]/80">
                                 <div className="space-y-1">
-                                  <strong className="text-[#c5a059] block text-[10px] uppercase font-mono tracking-wider">Motivo de consulta:</strong> 
+                                  <strong className="text-[#c5a059] block text-[10px] uppercase font-mono tracking-wider">Motivo de consulta:</strong>
                                   <p className="text-[#e2e8f0]/60 whitespace-pre-wrap pl-1">{item.reason || 'Sin registrar'}</p>
                                 </div>
                                 <div className="space-y-1">
-                                  <strong className="text-[#c5a059] block text-[10px] uppercase font-mono tracking-wider">Cuadro clínico:</strong> 
+                                  <strong className="text-[#c5a059] block text-[10px] uppercase font-mono tracking-wider">Cuadro clínico:</strong>
                                   <p className="text-[#e2e8f0]/60 whitespace-pre-wrap pl-1">{item.clinical_picture || 'Sin registrar'}</p>
                                 </div>
                                 <div className="space-y-1">
-                                  <strong className="text-[#c5a059] block text-[10px] uppercase font-mono tracking-wider">Diagnóstico:</strong> 
+                                  <strong className="text-[#c5a059] block text-[10px] uppercase font-mono tracking-wider">Diagnóstico:</strong>
                                   <p className="text-[#e2e8f0]/60 whitespace-pre-wrap pl-1">{item.diagnosis || 'Sin registrar'}</p>
                                 </div>
                                 <div className="space-y-1">
-                                  <strong className="text-[#c5a059] block text-[10px] uppercase font-mono tracking-wider">Tratamiento:</strong> 
+                                  <strong className="text-[#c5a059] block text-[10px] uppercase font-mono tracking-wider">Tratamiento:</strong>
                                   <p className="text-[#e2e8f0]/60 whitespace-pre-wrap pl-1">{item.treatment || 'Sin registrar'}</p>
                                 </div>
                               </div>

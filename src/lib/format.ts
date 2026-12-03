@@ -1,4 +1,4 @@
-import type { AppointmentPaymentStatus, AppointmentStatus } from '../types';
+import type { Appointment, AppointmentPaymentStatus, AppointmentStatus, BalancePaymentMethod } from '../types';
 
 export const STATUS_LABELS: Record<string, string> = {
   pending: 'Pendiente',
@@ -27,11 +27,28 @@ export const STATUS_STYLES: Record<string, string> = {
 export const PAYMENT_STATUS_LABELS: Record<AppointmentPaymentStatus, string> = {
   not_required: 'Pago en el local',
   pending: 'Pago pendiente',
-  deposit_paid: 'Abono pagado',
+  deposit_paid: 'Abono pagado · saldo pendiente',
   paid: 'Pagado',
   refunded: 'Reembolsado',
   failed: 'Pago fallido',
 };
+
+export const BALANCE_METHOD_LABELS: Record<BalancePaymentMethod, string> = {
+  cash: 'Efectivo',
+  transfer: 'Transferencia',
+  card: 'Tarjeta en el local',
+  online: 'En línea',
+};
+
+/** Saldo que falta cobrar de una cita con abono (0 si no hay saldo pendiente). */
+export const balanceDue = (apt: Pick<Appointment, 'payment_status' | 'price_at_booking' | 'amount_paid' | 'amount_due'>) => {
+  if (apt.payment_status !== 'deposit_paid') return 0;
+  const paid = Number(apt.amount_paid ?? apt.amount_due ?? 0);
+  return Math.max(Math.round((Number(apt.price_at_booking || 0) - paid) * 100) / 100, 0);
+};
+
+/** Aviso que se muestra al cliente antes de pagar o cancelar. */
+export const NO_REFUND_NOTICE = 'Si cancelas la reserva, el pago o abono realizado no se devuelve.';
 
 export const statusLabel = (status: AppointmentStatus | string) => STATUS_LABELS[status] || status;
 

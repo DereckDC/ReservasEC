@@ -1,6 +1,6 @@
 // Definiciones de tipos para la plataforma de gestión de citas
 
-export type UserRole = 'superadmin' | 'admin' | 'professional' | 'client';
+export type UserRole = 'superadmin' | 'admin' | 'branch_admin' | 'professional' | 'client';
 
 export interface Profile {
   id: string;
@@ -8,6 +8,7 @@ export interface Profile {
   full_name: string;
   role: UserRole;
   business_id?: string; // Negocio principal (derivado de business_members)
+  branch_id?: string | null; // Sucursal que administra (rol branch_admin)
   phone?: string;
   // Datos de facturación (SRI)
   tax_id_type?: '04' | '05' | '06' | '07' | null;
@@ -17,7 +18,55 @@ export interface Profile {
   created_at: string;
 }
 
-export type BusinessPlan = 'free' | 'pro' | 'premium';
+export type BusinessPlan = 'esencial' | 'profesional' | 'premium';
+export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'canceled';
+
+export interface PlanLimits {
+  branches: number | null;
+  professionals: number | null;
+  online_payments: boolean;
+  invoices_per_month: number | null;
+  extra_professionals?: number;
+}
+
+export interface Branch {
+  id: string;
+  business_id: string;
+  name: string;
+  slug: string;
+  address: string;
+  phone?: string | null;
+  whatsapp?: string | null;
+  email?: string | null;
+  google_maps_url?: string | null;
+  cover_url?: string | null;
+  timezone?: string;
+  sri_estab: string;
+  sri_pto_emi: string;
+  sri_next_secuencial: number;
+  is_main: boolean;
+  is_active: boolean;
+  sort_order?: number;
+  created_at: string;
+}
+
+export interface BranchService {
+  branch_id: string;
+  service_id: string;
+  is_active: boolean;
+  price_override: number | null;
+}
+
+export interface ProfessionalSchedule {
+  id?: string;
+  professional_id: string;
+  branch_id: string;
+  weekday: number; // 1 = lunes … 7 = domingo
+  start_time: string; // "HH:MM"
+  end_time: string;
+  break_start?: string | null;
+  break_end?: string | null;
+}
 
 export interface Business {
   id: string;
@@ -37,6 +86,12 @@ export interface Business {
   whatsapp?: string | null;
   plan?: BusinessPlan;
   status?: 'active' | 'suspended';
+  subscription_status?: SubscriptionStatus;
+  trial_ends_at?: string | null;
+  current_period_end?: string | null;
+  max_branches_override?: number | null;
+  max_professionals_override?: number | null;
+  extra_professionals?: number;
   timezone?: string;
   // Reglas de agenda
   slot_interval_minutes?: number | null;
@@ -50,7 +105,8 @@ export interface Business {
 export interface BusinessMember {
   business_id: string;
   user_id: string;
-  role: 'owner' | 'admin' | 'professional';
+  role: 'owner' | 'admin' | 'branch_admin' | 'professional';
+  branch_id?: string | null;
   created_at: string;
   full_name?: string;
   email?: string;
@@ -118,11 +174,14 @@ export type AppointmentStatus =
   | 'confirmed'
   | 'completed';
 
+export type BalancePaymentMethod = 'cash' | 'transfer' | 'card' | 'online';
+
 export type AppointmentPaymentStatus = 'not_required' | 'pending' | 'deposit_paid' | 'paid' | 'refunded' | 'failed';
 
 export interface Appointment {
   id: string;
   business_id: string;
+  branch_id: string;
   client_id: string;
   service_id: string;
   professional_id: string;
@@ -133,6 +192,10 @@ export interface Appointment {
   notes?: string;
   price_at_booking?: number;
   amount_due?: number;
+  /** Total cobrado (abonos en línea + saldo). */
+  amount_paid?: number;
+  balance_paid_at?: string | null;
+  balance_payment_method?: BalancePaymentMethod | null;
   payment_status?: AppointmentPaymentStatus;
   payment_expires_at?: string | null;
   source?: 'online' | 'manual';
@@ -152,6 +215,7 @@ export interface Appointment {
   service_name?: string;
   professional_name?: string;
   business_name?: string;
+  branch_name?: string;
 }
 
 export interface Review {
@@ -185,6 +249,7 @@ export interface BusinessClosure {
   id: string;
   business_id: string;
   professional_id?: string | null;
+  branch_id?: string | null;
   closure_date: string;
   reason?: string | null;
   created_at: string;
@@ -214,7 +279,7 @@ export interface Payment {
   appointment_id?: string | null;
   client_id?: string | null;
   environment: PaymentEnvironment;
-  kind: 'deposit' | 'full';
+  kind: 'deposit' | 'full' | 'balance';
   client_transaction_id: string;
   provider_transaction_id?: number | null;
   amount_cents: number;
@@ -238,7 +303,7 @@ export interface Payment {
 export interface PaymentSummary {
   status: Payment['status'];
   amount: number;
-  kind: 'deposit' | 'full';
+  kind: 'deposit' | 'full' | 'balance';
   environment: PaymentEnvironment;
   authorization_code?: string | null;
   card_brand?: string | null;
@@ -282,6 +347,7 @@ export interface BusinessMetrics {
   previous: MetricsKpis;
   rating: { average: number | null; count: number };
   daily: { date: string; appointments: number; attended: number; cancelled: number; revenue: number }[];
+  by_branch?: { id: string; name: string; count: number; attended: number; revenue: number }[];
   by_service: { id: string; name: string; count: number; attended: number; revenue: number }[];
   by_professional: { id: string; name: string; count: number; attended: number; no_show: number; revenue: number; booked_minutes: number }[];
   by_status: { status: AppointmentStatus; count: number }[];

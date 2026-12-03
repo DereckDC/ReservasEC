@@ -88,7 +88,7 @@ export async function issueInvoiceForAppointment(
   const admin = getAdminClient();
   const { data: apt, error } = await admin
     .from('appointments')
-    .select('*, service:services(id, name), client:profiles(id, full_name, email, phone, tax_id_type, tax_id, billing_name, billing_address)')
+    .select('*, service:services(id, name), client:profiles!appointments_client_id_fkey(id, full_name, email, phone, tax_id_type, tax_id, billing_name, billing_address)')
     .eq('id', appointmentId)
     .maybeSingle();
   if (error) throw error;
@@ -97,6 +97,30 @@ export async function issueInvoiceForAppointment(
   const settings = await loadTaxSettings(apt.business_id);
   if (opts.auto && !settings?.auto_invoice) return { skipped: true as const, reason: 'Facturación automática desactivada' };
   assertReady(settings);
+
+  // Establecimiento SRI = sucursal de la cita
+  const { data: branch } = await admin
+    .from('branches')
+    .select('id, name, address, sri_estab, sri_pto_emi')
+    .eq('id', apt.branch_id)
+    .maybeSingle();
+  if (!branch) throw new HttpError(409, 'La cita no tiene una sucursal válida');
+
+  // Límite de facturas del plan (Esencial: 50 al mes)
+  const { data: limits } = await admin.rpc('business_limits', { p_business_id: apt.business_id });
+  const monthlyLimit = (limits as any)?.invoices_per_month as number | null | undefined;
+  if (monthlyLimit) {
+    const monthStart = `${todayEcuador().slice(0, 7)}-01`;
+    const { count } = await admin
+      .from('electronic_invoices')
+      .select('id', { count: 'exact', head: true })
+      .eq('business_id', apt.business_id)
+      .gte('fecha_emision', monthStart)
+      .in('status', ['signed', 'received', 'authorized']);
+    if ((count ?? 0) >= monthlyLimit) {
+      throw new HttpError(409, `Tu plan incluye ${monthlyLimit} facturas al mes y ya alcanzaste el límite. Cambia al plan Profesional para facturación ilimitada.`);
+    }
+  }
 
   if (!['attended', 'reserved'].includes(apt.status)) {
     throw new HttpError(409, 'Solo se facturan citas confirmadas o atendidas');
@@ -149,7 +173,7 @@ export async function issueInvoiceForAppointment(
     .maybeSingle();
   const formaPago = payment ? '19' : '01';
 
-  const { data: secuencial, error: seqError } = await admin.rpc('allocate_invoice_secuencial', { p_business_id: apt.business_id });
+  const { data: secuencial, error: seqError } = await admin.rpc('allocate_invoice_secuencial', { p_branch_id: branch.id });
   if (seqError) throw seqError;
 
   const fechaEmision = todayEcuador();
@@ -158,11 +182,11 @@ export async function issueInvoiceForAppointment(
     tipoComprobante: '01',
     ruc: settings.ruc,
     ambiente: settings.ambiente,
-    estab: settings.estab,
-    ptoEmi: settings.pto_emi,
+    estab: branch.sri_estab,
+    ptoEmi: branch.sri_pto_emi,
     secuencial: Number(secuencial),
   });
-  const numero = `${settings.estab}-${settings.pto_emi}-${String(secuencial).padStart(9, '0')}`;
+  const numero = `${branch.sri_estab}-${branch.sri_pto_emi}-${String(secuencial).padStart(9, '0')}`;
 
   const xml = construirFacturaXml({
     emisor: {
@@ -170,9 +194,9 @@ export async function issueInvoiceForAppointment(
       razonSocial: settings.razon_social,
       nombreComercial: settings.nombre_comercial,
       dirMatriz: settings.dir_matriz,
-      dirEstablecimiento: settings.dir_establecimiento,
-      estab: settings.estab,
-      ptoEmi: settings.pto_emi,
+      dirEstablecimiento: branch.address || settings.dir_establecimiento,
+      estab: branch.sri_estab,
+      ptoEmi: branch.sri_pto_emi,
       ambiente: settings.ambiente,
       obligadoContabilidad: settings.obligado_contabilidad,
       contribuyenteEspecial: settings.contribuyente_especial,
@@ -210,8 +234,9 @@ export async function issueInvoiceForAppointment(
       appointment_id: apt.id,
       payment_id: payment?.id ?? null,
       ambiente: settings.ambiente,
-      estab: settings.estab,
-      pto_emi: settings.pto_emi,
+      branch_id: branch.id,
+      estab: branch.sri_estab,
+      pto_emi: branch.sri_pto_emi,
       secuencial: Number(secuencial),
       numero,
       clave_acceso: claveAcceso,

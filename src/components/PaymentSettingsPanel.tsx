@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CreditCard, ExternalLink, KeyRound, Loader2, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import { db } from '../lib/db';
+import ConfirmDialog from './ConfirmDialog';
 import { money } from '../lib/format';
 import { Payment, PaymentEnvironment, PaymentSettings, Service } from '../types';
 
@@ -35,6 +36,7 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
   const [refundingId, setRefundingId] = useState<string | null>(null);
+  const [refundTarget, setRefundTarget] = useState<Payment | null>(null);
 
   const load = async () => {
     try {
@@ -80,7 +82,7 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
 
   const updateServiceMode = async (service: Service, payment_mode: Service['payment_mode'], deposit_percent?: number) => {
     try {
-      await db.updateService(service.id, { payment_mode, deposit_percent: deposit_percent ?? service.deposit_percent ?? 30 });
+      await db.updateService(service.id, { payment_mode, deposit_percent: deposit_percent ?? service.deposit_percent ?? 50 });
       onServicesChanged();
     } catch (err: any) {
       setMessage({ type: 'error', text: err.message });
@@ -88,7 +90,7 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
   };
 
   const refund = async (payment: Payment) => {
-    if (!confirm(`¿Reembolsar ${money(payment.amount_cents / 100)}? La cita se cancelará. PayPhone solo permite reversos el mismo día del pago.`)) return;
+    setRefundTarget(null);
     try {
       setRefundingId(payment.id);
       await db.refundPayment(payment.id);
@@ -107,8 +109,19 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
 
   return (
     <div className="space-y-5 text-[#e2e8f0]" id="payment-settings-panel">
+      <ConfirmDialog
+        open={Boolean(refundTarget)}
+        title={refundTarget ? `¿Reembolsar ${money(refundTarget.amount_cents / 100)}?` : ''}
+        tone="danger"
+        confirmLabel="Sí, reembolsar"
+        onCancel={() => setRefundTarget(null)}
+        onConfirm={() => refundTarget && refund(refundTarget)}
+      >
+        <p>El dinero vuelve a la tarjeta del cliente y la cita se cancela.</p>
+        <p>PayPhone solo permite reembolsos el mismo día del pago (hasta las 23:59). Después, debes anularlo desde PayPhone Business.</p>
+      </ConfirmDialog>
       {message && (
-        <p className={`text-xs rounded-xl p-3 border ${message.type === 'ok' ? 'bg-emerald-950/30 border-emerald-900/50 text-emerald-300' : 'bg-red-950/30 border-red-900/50 text-red-300'}`}>
+        <p className={`text-xs rounded-xl p-3 border ${message.type === 'ok' ? 'bg-[#1c2128] border-emerald-500/60 text-emerald-300 font-semibold' : 'bg-[#1c2128] border-red-500/60 text-red-300 font-semibold'}`}>
           {message.text}
         </p>
       )}
@@ -229,6 +242,10 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
       <section className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-5">
         <h3 className="text-sm font-bold flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#c5a059]" /> Cobro por servicio</h3>
         <p className="text-[11px] text-[#e2e8f0]/50 mt-1">Elige qué servicios se pagan en línea al reservar.</p>
+        <ul className="mt-2 text-[10px] text-[#e2e8f0]/50 space-y-0.5 list-disc pl-4">
+          <li><strong className="text-[#e2e8f0]/70">Abono:</strong> el cliente paga un porcentaje (por defecto 50 %) y el saldo se cobra en el local o lo paga en línea desde "Mis reservas". En Agenda verás el saldo pendiente y podrás marcarlo como pagado.</li>
+          <li>Al cliente se le informa que, si cancela, el pago o abono no se devuelve. Si decides devolverlo, usa "Reembolsar" en el historial (PayPhone solo lo permite el mismo día del pago).</li>
+        </ul>
         <div className="mt-4 divide-y divide-[#2d333b]">
           {services.map((s) => (
             <div key={s.id} className="py-3 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
@@ -250,8 +267,8 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
                   <div className="flex items-center gap-1">
                     <input
                       type="number" min={1} max={100}
-                      defaultValue={s.deposit_percent || 30}
-                      onBlur={(e) => updateServiceMode(s, 'deposit', Math.min(100, Math.max(1, Number(e.target.value) || 30)))}
+                      defaultValue={s.deposit_percent || 50}
+                      onBlur={(e) => updateServiceMode(s, 'deposit', Math.min(100, Math.max(1, Number(e.target.value) || 50)))}
                       className="w-16 text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg px-2 py-1.5"
                       aria-label={`Porcentaje de abono para ${s.name}`}
                     />
@@ -293,7 +310,7 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
                   </td>
                   <td className="py-2 pr-3 text-right font-mono">
                     {money(p.amount_cents / 100)}
-                    <span className="block text-[10px] text-[#e2e8f0]/40">{p.kind === 'deposit' ? 'abono' : 'total'}{p.environment !== 'live' ? ` · ${p.environment === 'mock' ? 'simulado' : 'prueba'}` : ''}</span>
+                    <span className="block text-[10px] text-[#e2e8f0]/40">{p.kind === 'deposit' ? 'abono' : p.kind === 'balance' ? 'saldo' : 'total'}{p.environment !== 'live' ? ` · ${p.environment === 'mock' ? 'simulado' : 'prueba'}` : ''}</span>
                   </td>
                   <td className="py-2 pr-3">
                     <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${PAYMENT_STATUS[p.status].cls}`}>{PAYMENT_STATUS[p.status].label}</span>
@@ -302,7 +319,7 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
                   <td className="py-2 text-right">
                     {p.status === 'approved' && (
                       <button
-                        onClick={() => refund(p)}
+                        onClick={() => setRefundTarget(p)}
                         disabled={refundingId === p.id}
                         className="inline-flex items-center gap-1 text-[11px] text-red-300 hover:text-red-200"
                       >

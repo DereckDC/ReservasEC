@@ -30,7 +30,7 @@ export default function MockCheckout({ currentUser, onNavigate, onRequireAuth }:
       setProcessing(true);
       await db.completeMockPayment(clientTransactionId, approved);
       // Igual que PayPhone: volver a la URL de respuesta
-      window.location.href = `/pago/resultado?clientTransactionId=${encodeURIComponent(clientTransactionId)}`;
+      window.location.href = `/pago/respuesta?clientTransactionId=${encodeURIComponent(clientTransactionId)}`;
     } catch (err: any) {
       setError(err.message);
       setProcessing(false);
