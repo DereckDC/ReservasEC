@@ -668,7 +668,7 @@ export default function AdminPanel({
             <p>{cancelAptTarget.client_name} · {cancelAptTarget.service_name} · {cancelAptTarget.appointment_date} {cancelAptTarget.start_time}</p>
             {Number(cancelAptTarget.amount_paid || 0) > 0 && (
               <p className="text-amber-300 font-semibold">
-                El cliente pagó {money(cancelAptTarget.amount_paid)} en línea. Cancelar no devuelve el dinero; si quieres devolverlo, usa "Reembolsar" en Pagos PayPhone (solo el mismo día del pago).
+                El cliente pagó {money(cancelAptTarget.amount_paid)} en línea. Cancelar no devuelve el dinero. Si el cliente canceló dentro de las 24 h siguientes a su pago, le corresponde reembolso: usa "Reembolsar" en Pagos PayPhone (el mismo día) o anúlalo desde PayPhone Business.
               </p>
             )}
           </>

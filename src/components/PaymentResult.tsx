@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, XCircle, Loader2, AlertTriangle } from 'lucide-react';
 import { db } from '../lib/db';
-import { money, statusLabel } from '../lib/format';
+import { formatDateLong, money, statusLabel } from '../lib/format';
 import { PaymentSummary } from '../types';
 
 interface PaymentResultProps {
@@ -17,6 +17,7 @@ const LAST_PAYMENT_KEY = 'reservasec:last-payment';
 export default function PaymentResult({ onNavigate }: PaymentResultProps) {
   const [payment, setPayment] = useState<PaymentSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [providerMessage, setProviderMessage] = useState<string | null>(null);
   const started = useRef(false);
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export default function PaymentResult({ onNavigate }: PaymentResultProps) {
 
     const params = new URLSearchParams(window.location.search);
     // Al recargar la página la URL ya no trae los parámetros: se usa la última referencia de esta pestaña
-    let saved: { clientTransactionId?: string; id?: string | null; cancelled?: boolean } = {};
+    let saved: { clientTransactionId?: string; id?: string | null; cancelled?: boolean; msg?: string | null } = {};
     try {
       saved = JSON.parse(sessionStorage.getItem(LAST_PAYMENT_KEY) || '{}');
     } catch {
@@ -35,6 +36,9 @@ export default function PaymentResult({ onNavigate }: PaymentResultProps) {
     const clientTransactionId = fromUrl || saved.clientTransactionId || null;
     const id = fromUrl ? params.get('id') : saved.id ?? null;
     const cancelled = fromUrl ? params.get('cancelado') === '1' : Boolean(saved.cancelled);
+    // PayPhone devuelve ?msg=... cuando rechaza el pago antes de mostrar el formulario (p. ej. dominio no autorizado)
+    const msg = fromUrl ? params.get('msg') : saved.msg ?? null;
+    if (msg) setProviderMessage(msg.slice(0, 300));
 
     if (!clientTransactionId) {
       setError('No se encontró la referencia del pago.');
@@ -43,9 +47,9 @@ export default function PaymentResult({ onNavigate }: PaymentResultProps) {
 
     const confirm = async (attempt = 1): Promise<void> => {
       try {
-        const result = await db.confirmPayment({ id, clientTransactionId, cancelled });
+        const result = await db.confirmPayment({ id, clientTransactionId, cancelled, returnQuery: fromUrl ? window.location.search : undefined });
         setPayment(result);
-        sessionStorage.setItem(LAST_PAYMENT_KEY, JSON.stringify({ clientTransactionId, id, cancelled }));
+        sessionStorage.setItem(LAST_PAYMENT_KEY, JSON.stringify({ clientTransactionId, id, cancelled, msg }));
         // Quitar los parámetros de la URL para que recargar no vuelva a confirmar
         window.history.replaceState({ view: 'payment-result' }, '', '/pago/respuesta');
       } catch (err: any) {
@@ -103,6 +107,11 @@ export default function PaymentResult({ onNavigate }: PaymentResultProps) {
                     : 'Tu cita quedó confirmada. Te enviamos el detalle por correo.'
                 : 'No se realizó ningún cobro. Puedes intentarlo de nuevo desde "Mis Reservas" mientras tu horario siga apartado.'}
             </p>
+            {!approved && providerMessage && (
+              <p className="mt-3 text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2" id="payment-provider-message">
+                PayPhone: {providerMessage}
+              </p>
+            )}
 
             <div className="mt-5 bg-[#0f1115] border border-[#2d333b] rounded-xl p-4 text-left text-xs space-y-1.5">
               <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Monto</span><span className="font-mono font-bold">{money(payment.amount)}</span></div>
@@ -117,7 +126,7 @@ export default function PaymentResult({ onNavigate }: PaymentResultProps) {
                 <>
                   <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Servicio</span><span>{apt.service?.name}</span></div>
                   <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Negocio</span><span>{apt.business?.name}</span></div>
-                  <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Fecha</span><span className="font-mono">{apt.appointment_date} {String(apt.start_time).slice(0, 5)}</span></div>
+                  <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Fecha</span><span className="first-letter:uppercase">{formatDateLong(apt.appointment_date)} · {String(apt.start_time).slice(0, 5)}</span></div>
                   <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Estado de la cita</span><span>{statusLabel(apt.status)}</span></div>
                 </>
               )}

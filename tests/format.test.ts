@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { percentChange, slugify, statusLabel, toLocalDateString } from '../src/lib/format';
+import { money, percentChange, slugify, statusLabel, toLocalDateString } from '../src/lib/format';
 
 describe('utilidades de formato', () => {
   it('slugify genera slugs válidos para la URL del negocio', () => {
@@ -33,5 +33,14 @@ describe('saldo pendiente de citas con abono', () => {
     expect(balanceDue({ payment_status: 'deposit_paid', price_at_booking: 25, amount_paid: 12.5 })).toBe(12.5);
     expect(balanceDue({ payment_status: 'paid', price_at_booking: 18, amount_paid: 18 })).toBe(0);
     expect(balanceDue({ payment_status: 'not_required', price_at_booking: 18 })).toBe(0);
+  });
+});
+
+describe('moneda', () => {
+  it('siempre muestra dólares con punto decimal', () => {
+    expect(money(18)).toBe('$18.00');
+    expect(money('9.5')).toBe('$9.50');
+    expect(money(1234.5)).toBe('$1,234.50');
+    expect(money(null)).toBe('$0.00');
   });
 });

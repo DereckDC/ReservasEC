@@ -380,7 +380,7 @@ export default function SuperAdminPanel({
                 <div className="bg-[#1c2128] border border-[#2d333b] p-5 rounded-xl shadow-lg flex items-center justify-between">
                   <div className="space-y-1">
                     <span className="text-[10px] uppercase font-bold text-[#e2e8f0]/40 tracking-wider block">Ingresos Estimados</span>
-                    <span className="font-mono font-bold text-xl sm:text-2xl text-[#c5a059]">${totalEstRevenue.toLocaleString('es-ES')}</span>
+                    <span className="font-mono font-bold text-xl sm:text-2xl text-[#c5a059]">${totalEstRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                   <div className="w-10 h-10 rounded-full bg-[#c5a059]/10 flex items-center justify-center text-[#c5a059] shrink-0">
                     <DollarSign className="w-5 h-5" />

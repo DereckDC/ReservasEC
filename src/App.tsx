@@ -294,7 +294,13 @@ export default function App() {
 
   // Guardar usuario activo en localstorage para persistencia de sesión ligera
   const handleSetCurrentUser = (user: Profile | null) => {
+    const justLoggedIn = Boolean(user && !currentUser);
     setCurrentUser(user);
+    // Al iniciar sesión, el personal del negocio va directo a su panel (no se queda en el catálogo)
+    if (justLoggedIn && user) {
+      if (user.role === 'admin' || user.role === 'branch_admin') goToAdminPanel('analytics');
+      else if (user.role === 'professional') goToAdminPanel('appointments');
+    }
     if (user) {
       localStorage.setItem('sincrocitas_current_user', JSON.stringify(user));
       localStorage.removeItem('sincrocitas_logged_out');

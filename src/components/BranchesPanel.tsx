@@ -1,6 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { Building2, Edit2, Loader2, MapPin, Plus, Power, Star, Trash2, X } from 'lucide-react';
+import React, { useEffect, useState, Suspense, lazy } from 'react';
+import { Building2, Edit2, Loader2, LocateFixed, MapPin, Plus, Power, Search, Star, Trash2, X } from 'lucide-react';
+import { branchPoint, LatLng, parseCoordinates } from '../lib/geo';
+
+const BranchMap = lazy(() => import('./BranchMap'));
 import { db } from '../lib/db';
+import Notice from './Notice';
 import { money, slugify } from '../lib/format';
 import { ENTERPRISE_NOTE, PLAN_NAMES, WHATSAPP_SALES } from '../content/landing';
 import { Branch, BranchService, Business, PlanLimits, Service } from '../types';
@@ -31,6 +35,45 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
   const [slugTouched, setSlugTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [geoBusy, setGeoBusy] = useState<'search' | 'me' | null>(null);
+  const [geoMsg, setGeoMsg] = useState('');
+
+  const setPoint = (p: LatLng | null) => {
+    if (!editing) return;
+    setEditing({ ...editing, latitude: p ? Number(p.lat.toFixed(6)) : null, longitude: p ? Number(p.lng.toFixed(6)) : null });
+  };
+
+  /** Busca la dirección escrita en OpenStreetMap (Nominatim) y coloca el pin. */
+  const searchAddress = async () => {
+    if (!editing?.address) return;
+    setGeoBusy('search');
+    setGeoMsg('');
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ec&q=${encodeURIComponent(editing.address)}`;
+      const res = await fetch(url, { headers: { 'Accept-Language': 'es' } });
+      const data = await res.json();
+      if (Array.isArray(data) && data[0]) {
+        setPoint({ lat: Number(data[0].lat), lng: Number(data[0].lon) });
+        setGeoMsg('Ubicación aproximada encontrada. Arrastra el pin o haz clic en el mapa para afinarla.');
+      } else {
+        setGeoMsg('No encontramos esa dirección. Haz clic en el mapa para marcar el local.');
+      }
+    } catch {
+      setGeoMsg('No se pudo buscar la dirección. Haz clic en el mapa para marcar el local.');
+    } finally {
+      setGeoBusy(null);
+    }
+  };
+
+  const useMyLocation = () => {
+    if (!('geolocation' in navigator)) return setGeoMsg('Tu navegador no permite obtener la ubicación.');
+    setGeoBusy('me');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { setPoint({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setGeoBusy(null); setGeoMsg('Usamos tu ubicación actual: úsala solo si estás en el local.'); },
+      () => { setGeoBusy(null); setGeoMsg('No pudimos obtener tu ubicación.'); },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   const load = async () => {
     setLoading(true);
@@ -51,6 +94,7 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
   const notify = (ok: boolean, text: string) => setMessage({ ok, text });
 
   const openNew = () => {
+    setGeoMsg('');
     setSlugTouched(false);
     setEditing({ ...emptyForm });
   };
@@ -147,7 +191,8 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
       </div>
 
       {atLimit && (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <Notice>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <span>
             Alcanzaste el máximo de sucursales de tu plan.{' '}
             {maxBranches !== null && maxBranches >= 5 ? ENTERPRISE_NOTE : 'Cambia a un plan superior para agregar más.'}
@@ -156,11 +201,12 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
             href={`https://wa.me/${WHATSAPP_SALES}?text=${encodeURIComponent(`Hola, quiero agregar más sucursales para "${business.name}".`)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="shrink-0 font-bold text-amber-100 underline"
+            className="shrink-0 font-bold text-[#c5a059] underline"
           >
             Hablar con un asesor
           </a>
         </div>
+        </Notice>
       )}
 
       {message && (
@@ -182,6 +228,15 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
                 <p className="text-xs text-[#e2e8f0]/60 flex items-start gap-1 mt-1">
                   <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#c5a059]/70" /> {br.address}
                 </p>
+                {!branchPoint(br) && (
+                  <button
+                    type="button"
+                    onClick={() => { setSlugTouched(true); setEditing({ ...br }); }}
+                    className="mt-1.5 text-[10px] font-bold text-amber-300 hover:underline"
+                  >
+                    Sin ubicación en el mapa · ubicarla
+                  </button>
+                )}
               </div>
               <div className="flex gap-1.5 shrink-0">
                 <button onClick={() => { setSlugTouched(true); setEditing({ ...br }); }} className="p-1.5 rounded border border-[#2d333b] hover:bg-white/5" aria-label="Editar">
@@ -313,10 +368,49 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
                 <input value={editing.whatsapp || ''} onChange={(e) => setEditing({ ...editing, whatsapp: e.target.value })} className={inputClass} inputMode="tel" />
               </label>
               <label className="sm:col-span-2">
-                <Label>Enlace de Google Maps</Label>
-                <input type="url" value={editing.google_maps_url || ''} onChange={(e) => setEditing({ ...editing, google_maps_url: e.target.value })} className={inputClass} placeholder="https://maps.google.com/…" />
+                <Label>Enlace de Google Maps (opcional)</Label>
+                <input
+                  type="url"
+                  value={editing.google_maps_url || ''}
+                  onChange={(e) => {
+                    const url = e.target.value;
+                    const p = parseCoordinates(url);
+                    setEditing({ ...editing, google_maps_url: url, ...(p ? { latitude: p.lat, longitude: p.lng } : {}) });
+                    if (p) setGeoMsg('Tomamos la ubicación del enlace de Google Maps.');
+                  }}
+                  className={inputClass}
+                  placeholder="https://maps.google.com/…"
+                />
               </label>
             </div>
+
+            <fieldset className="border-t border-[#2d333b] pt-3 space-y-2">
+              <legend className="text-[10px] font-bold uppercase text-[#e2e8f0]/60 pr-2">Ubicación en el mapa</legend>
+              <p className="text-[10px] text-[#e2e8f0]/50">Tus clientes verán esta sucursal en el mapa y cuál les queda más cerca. Haz clic en el mapa o arrastra el pin.</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={searchAddress} disabled={!editing.address || geoBusy !== null} className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#0f1115] border border-[#2d333b] hover:border-[#c5a059]/50 px-3 py-2 rounded-lg disabled:opacity-50">
+                  {geoBusy === 'search' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5 text-[#c5a059]" />} Buscar la dirección
+                </button>
+                <button type="button" onClick={useMyLocation} disabled={geoBusy !== null} className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#0f1115] border border-[#2d333b] hover:border-[#c5a059]/50 px-3 py-2 rounded-lg disabled:opacity-50">
+                  {geoBusy === 'me' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LocateFixed className="w-3.5 h-3.5 text-sky-300" />} Estoy en el local
+                </button>
+                {branchPoint(editing) && (
+                  <button type="button" onClick={() => setPoint(null)} className="text-xs text-[#e2e8f0]/50 hover:text-red-300 px-2">Quitar ubicación</button>
+                )}
+              </div>
+              <Suspense fallback={<div className="h-56 rounded-xl border border-[#2d333b] bg-[#0f1115] animate-pulse" />}>
+                <BranchMap
+                  points={branchPoint(editing) ? [{ ...branchPoint(editing)!, id: 'edit', label: editing.name || 'Sucursal', sublabel: editing.address }] : []}
+                  selectedId="edit"
+                  onPick={setPoint}
+                  className="h-56"
+                />
+              </Suspense>
+              <p className="text-[10px] text-[#e2e8f0]/40 font-mono">
+                {branchPoint(editing) ? `${editing.latitude}, ${editing.longitude}` : 'Sin ubicación todavía'}
+              </p>
+              {geoMsg && <p className="text-[11px] text-sky-200/80" role="status">{geoMsg}</p>}
+            </fieldset>
             <fieldset className="border-t border-[#2d333b] pt-3 grid grid-cols-3 gap-3">
               <legend className="text-[10px] font-bold uppercase text-[#e2e8f0]/60 pr-2">Facturación SRI</legend>
               <label>

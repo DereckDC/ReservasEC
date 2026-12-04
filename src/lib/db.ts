@@ -78,16 +78,31 @@ export const formatErrorMessage = (err: any): string => {
 
 /** Llama a la API del servidor (/api/*) enviando el JWT del usuario si hay sesión. */
 export async function apiFetch<T = any>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const send = (token?: string) => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return fetch(path, {
+      method: options.method || (options.body ? 'POST' : 'GET'),
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+  };
+  let token: string | undefined;
   if (supabase) {
     const { data } = await supabase.auth.getSession();
-    if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
+    token = data.session?.access_token;
   }
-  const response = await fetch(path, {
-    method: options.method || (options.body ? 'POST' : 'GET'),
-    headers,
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  let response = await send(token);
+  // La sesión guardada puede seguir "vigente" en el navegador pero estar revocada en el servidor
+  // (cambio de contraseña, cierre de sesión en otro dispositivo): se renueva una vez y se reintenta.
+  if (response.status === 401 && token && supabase) {
+    const { data, error } = await supabase.auth.refreshSession();
+    if (error || !data.session) {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      throw new Error('Tu sesión expiró. Vuelve a ingresar para continuar.');
+    }
+    response = await send(data.session.access_token);
+  }
   let payload: any = null;
   try {
     payload = await response.json();
@@ -745,6 +760,8 @@ export const db = {
       whatsapp: branch.whatsapp || null,
       email: branch.email || null,
       google_maps_url: branch.google_maps_url || null,
+      latitude: branch.latitude ?? null,
+      longitude: branch.longitude ?? null,
       cover_url: branch.cover_url || null,
       is_active: branch.is_active !== false
     };
@@ -758,7 +775,7 @@ export const db = {
   async updateBranch(id: string, branch: Partial<Branch>): Promise<Branch> {
     if (!supabase) throw new Error('Supabase no está configurado');
     const payload: any = {};
-    (['name', 'slug', 'address', 'phone', 'whatsapp', 'email', 'google_maps_url', 'cover_url', 'is_active',
+    (['name', 'slug', 'address', 'phone', 'whatsapp', 'email', 'google_maps_url', 'latitude', 'longitude', 'cover_url', 'is_active',
       'sri_estab', 'sri_pto_emi', 'sri_next_secuencial', 'sort_order'] as (keyof Branch)[]).forEach((field) => {
       if (branch[field] !== undefined) payload[field] = branch[field] === '' ? null : branch[field];
     });
@@ -897,7 +914,7 @@ export const db = {
     return apiFetch('/api/payments/prepare', { body: { appointmentId } });
   },
 
-  async confirmPayment(params: { id?: string | null; clientTransactionId: string; cancelled?: boolean }): Promise<PaymentSummary> {
+  async confirmPayment(params: { id?: string | null; clientTransactionId: string; cancelled?: boolean; returnQuery?: string }): Promise<PaymentSummary> {
     const res = await apiFetch<{ payment: PaymentSummary }>('/api/payments/confirm', { body: params });
     return res.payment;
   },

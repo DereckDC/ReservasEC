@@ -47,13 +47,17 @@ export const balanceDue = (apt: Pick<Appointment, 'payment_status' | 'price_at_b
   return Math.max(Math.round((Number(apt.price_at_booking || 0) - paid) * 100) / 100, 0);
 };
 
+/** Horas tras el pago en las que el cliente puede cancelar y pedir reembolso. */
+export const REFUND_WINDOW_HOURS = 24;
+
 /** Aviso que se muestra al cliente antes de pagar o cancelar. */
-export const NO_REFUND_NOTICE = 'Si cancelas la reserva, el pago o abono realizado no se devuelve.';
+export const NO_REFUND_NOTICE = `Reembolso solo si cancelas dentro de las ${REFUND_WINDOW_HOURS} h siguientes a tu pago; pasado ese plazo, el pago o abono no se devuelve.`;
 
 export const statusLabel = (status: AppointmentStatus | string) => STATUS_LABELS[status] || status;
 
+/** Siempre dólares (USD), con punto decimal: "$1,234.50". */
 export const money = (value: number | string | null | undefined) =>
-  `$${Number(value || 0).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Fecha local en formato YYYY-MM-DD (sin desfase UTC). */
 export const toLocalDateString = (date: Date) => {

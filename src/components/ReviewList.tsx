@@ -92,7 +92,7 @@ export default function ReviewList({ businessId }: ReviewListProps) {
                       </span>
                       <span className="text-[9px] text-[#e2e8f0]/40 font-medium">
                         {reviews[carouselIndex]?.created_at 
-                          ? new Date(reviews[carouselIndex].created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+                          ? new Date(reviews[carouselIndex].created_at).toLocaleDateString('es-EC', { day: 'numeric', month: 'short', year: 'numeric' })
                           : ''}
                       </span>
                     </div>

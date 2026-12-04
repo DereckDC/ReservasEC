@@ -4,6 +4,7 @@ import {
   RefreshCw, Save, Send, ShieldCheck, X,
 } from 'lucide-react';
 import { db } from '../lib/db';
+import Notice from './Notice';
 import { money } from '../lib/format';
 import { downloadRide, downloadText } from '../lib/ride';
 import { validarIdentificacion } from '../../server/lib/sri/identificacion';
@@ -309,13 +310,10 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
       {tab === 'invoices' && (
         <>
           {!ready && (
-            <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-xs text-amber-200 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                Para emitir facturas completa la <button onClick={() => setTab('settings')} className="underline font-semibold">configuración tributaria</button>:
-                RUC, razón social, dirección y tu firma electrónica (.p12).
-              </span>
-            </div>
+            <Notice>
+              Para emitir facturas completa la <button onClick={() => setTab('settings')} className="underline font-semibold text-[#c5a059]">configuración tributaria</button>:
+              RUC, razón social, dirección y tu firma electrónica (.p12).
+            </Notice>
           )}
 
           <section className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-5">

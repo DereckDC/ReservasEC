@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CreditCard, ExternalLink, KeyRound, Loader2, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import { db } from '../lib/db';
 import ConfirmDialog from './ConfirmDialog';
+import Notice from './Notice';
 import { money } from '../lib/format';
 import { Payment, PaymentEnvironment, PaymentSettings, Service } from '../types';
 
@@ -187,7 +188,7 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
                 y la URL de respuesta: <span className="font-mono text-[#c5a059]">{settings.response_url}</span>
               </p>
               {!settings.encryption_configured && settings.environment !== 'mock' && (
-                <p className="text-[10px] text-amber-300">⚠️ El servidor no tiene PAYMENT_SECRETS_KEY: no se podrán guardar tokens.</p>
+                <Notice>El servidor no tiene PAYMENT_SECRETS_KEY: no se podrán guardar tokens.</Notice>
               )}
             </div>
             <div className="space-y-1.5">
@@ -244,7 +245,7 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
         <p className="text-[11px] text-[#e2e8f0]/50 mt-1">Elige qué servicios se pagan en línea al reservar.</p>
         <ul className="mt-2 text-[10px] text-[#e2e8f0]/50 space-y-0.5 list-disc pl-4">
           <li><strong className="text-[#e2e8f0]/70">Abono:</strong> el cliente paga un porcentaje (por defecto 50 %) y el saldo se cobra en el local o lo paga en línea desde "Mis reservas". En Agenda verás el saldo pendiente y podrás marcarlo como pagado.</li>
-          <li>Al cliente se le informa que, si cancela, el pago o abono no se devuelve. Si decides devolverlo, usa "Reembolsar" en el historial (PayPhone solo lo permite el mismo día del pago).</li>
+          <li>Al cliente se le informa antes de pagar que solo tiene reembolso si cancela dentro de las 24 h siguientes a su pago; después, el pago o abono no se devuelve. Para reembolsar usa "Reembolsar" en el historial (el mismo día del pago) o anúlalo desde PayPhone Business.</li>
         </ul>
         <div className="mt-4 divide-y divide-[#2d333b]">
           {services.map((s) => (

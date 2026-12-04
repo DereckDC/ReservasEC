@@ -39,6 +39,9 @@ export interface Branch {
   whatsapp?: string | null;
   email?: string | null;
   google_maps_url?: string | null;
+  /** Coordenadas para el mapa público */
+  latitude?: number | null;
+  longitude?: number | null;
   cover_url?: string | null;
   timezone?: string;
   sri_estab: string;

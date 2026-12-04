@@ -1,10 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Calendar as CalendarIcon, Clock, Check, AlertCircle, Sparkles, User, FileText, ChevronLeft, ChevronRight, CreditCard, ShieldCheck
+  Calendar as CalendarIcon, Clock, Check, AlertCircle, Sparkles, User, FileText, ChevronLeft, ChevronRight, CreditCard, ShieldCheck, Loader2
 } from 'lucide-react';
 import { db } from '../lib/db';
+import Notice from './Notice';
 import { money, NO_REFUND_NOTICE } from '../lib/format';
 import { Branch, Business, Service, Professional, ProfessionalSchedule, Appointment, Profile } from '../types';
+
+/** Avance de la reserva, para la barra de pasos de la página del negocio. */
+export interface BookingProgress {
+  professional: string | null;
+  /** Si hay más de un profesional (si no, ese paso no se puede cambiar) */
+  canChangeProfessional: boolean;
+  date: string | null;
+  time: string | null;
+  /** Revisando la prefactura antes de confirmar */
+  reviewing: boolean;
+  done: boolean;
+}
+
+export type BookingJumpStep = 'schedule';
 
 interface BookingCalendarProps {
   business: Business;
@@ -16,6 +31,9 @@ interface BookingCalendarProps {
   currentUser: Profile | null;
   onSuccess: () => void;
   onRequireAuth: () => void;
+  onProgress?: (progress: BookingProgress) => void;
+  /** Volver a un paso desde la barra de pasos (nonce cambia en cada clic) */
+  jumpTo?: { step: BookingJumpStep; nonce: number } | null;
 }
 
 export default function BookingCalendar({
@@ -25,7 +43,9 @@ export default function BookingCalendar({
   service,
   currentUser,
   onSuccess,
-  onRequireAuth
+  onRequireAuth,
+  onProgress,
+  jumpTo
 }: BookingCalendarProps) {
   const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [selectedProfessional, setSelectedProfessional] = useState<Professional | null>(null);
@@ -39,6 +59,27 @@ export default function BookingCalendar({
   const [bookedAppointment, setBookedAppointment] = useState<Appointment | null>(null);
   const [acceptsOnlinePayments, setAcceptsOnlinePayments] = useState<boolean>(false);
   const [redirectingToPayment, setRedirectingToPayment] = useState<boolean>(false);
+  const [reviewing, setReviewing] = useState<boolean>(false);
+
+  // Informar el avance a la barra de pasos
+  useEffect(() => {
+    onProgress?.({
+      professional: selectedProfessional?.name ?? null,
+      canChangeProfessional: professionals.length > 1,
+      date: selectedDate || null,
+      time: selectedSlot || null,
+      reviewing,
+      done: success,
+    });
+  }, [selectedProfessional, professionals.length, selectedDate, selectedSlot, reviewing, success]);
+
+  // Volver a un paso pedido desde la barra
+  useEffect(() => {
+    if (!jumpTo) return;
+    // Volver a la agenda conserva lo elegido para poder ajustarlo
+    setReviewing(false);
+    setError('');
+  }, [jumpTo?.nonce]);
 
   useEffect(() => {
     db.businessAcceptsOnlinePayments(business.id).then(setAcceptsOnlinePayments);
@@ -75,11 +116,10 @@ export default function BookingCalendar({
             schedules.some((sch) => sch.professional_id === p.id && sch.branch_id === branch?.id)
         );
         setProfessionals(filtered);
-        if (filtered.length > 0) {
-          setSelectedProfessional(filtered[0]);
-        } else {
-          setSelectedProfessional(null);
-        }
+        // Con un solo profesional no hay nada que elegir: se salta ese paso
+        setSelectedProfessional(filtered.length === 1 ? filtered[0] : null);
+        setSelectedDate('');
+        setSelectedSlot('');
       } catch (err) {
         console.error('Error al cargar profesionales:', err);
       }
@@ -109,7 +149,7 @@ export default function BookingCalendar({
     };
 
     fetchSlots();
-  }, [selectedProfessional, selectedDate, service.id]);
+  }, [selectedProfessional, selectedDate, service.id, branch?.id]);
 
   const handlePayNow = async (appointmentId: string) => {
     try {
@@ -196,7 +236,14 @@ export default function BookingCalendar({
   };
 
   const formatMonthYear = (date: Date) => {
-    return date.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    return date.toLocaleDateString('es-EC', { month: 'long', year: 'numeric' });
+  };
+
+  /** "jueves 4 de diciembre" */
+  const prettyDate = (ymd: string) => {
+    if (!ymd) return '';
+    const [y, m, d] = ymd.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' });
   };
 
   const daysGrid = getDaysInMonth(currentMonth);
@@ -212,7 +259,7 @@ export default function BookingCalendar({
         </div>
         <h3 className="font-display italic font-bold text-2xl text-[#c5a059]">Completa tu pago para confirmar</h3>
         <p className="text-[#e2e8f0]/80 text-sm mt-3 leading-relaxed">
-          Apartamos tu cita de <strong>{service.name}</strong> el <strong>{selectedDate}</strong> a las <strong>{selectedSlot}</strong>.
+          Apartamos tu cita de <strong>{service.name}</strong> el <strong>{prettyDate(selectedDate)}</strong> a las <strong>{selectedSlot}</strong>.
         </p>
         <div className="mt-4 bg-[#0f1115] border border-[#2d333b] rounded-lg p-4 text-left space-y-1.5">
           <div className="flex justify-between text-xs text-[#e2e8f0]/60">
@@ -267,7 +314,7 @@ export default function BookingCalendar({
           {bookedAppointment?.status === 'pending' ? '¡Cita Solicitada!' : '¡Cita Confirmada!'}
         </h3>
         <p className="text-[#e2e8f0]/80 text-sm mt-3 leading-relaxed">
-          Se ha agendado tu cita de <strong>{service.name}</strong> para el día <strong>{selectedDate}</strong> a las <strong>{selectedSlot}</strong>.
+          Se ha agendado tu cita de <strong>{service.name}</strong> para el día <strong>{prettyDate(selectedDate)}</strong> a las <strong>{selectedSlot}</strong>.
           {bookedAppointment?.status === 'pending' && ' El negocio la confirmará en breve.'}
         </p>
         <p className="text-[#e2e8f0]/60 text-xs mt-2 bg-[#0f1115] border border-[#2d333b] p-3 rounded-lg leading-relaxed">
@@ -287,295 +334,412 @@ export default function BookingCalendar({
     );
   }
 
-  return (
-    <div className="bg-[#1c2128] rounded-xl border border-[#2d333b] shadow-2xl overflow-hidden" id="booking-wizard">
-      {/* Cabecera del Servicio */}
-      <div className="bg-[#0f1115] border-b border-[#2d333b] p-5 flex justify-between items-center">
-        <div>
-          <h3 className="font-display italic font-bold text-lg leading-tight text-[#e2e8f0]">{service.name}</h3>
-          <span className="text-[#e2e8f0]/60 text-xs">{service.duration_minutes} minutos • ${service.price}</span>
-          {paymentMode !== 'none' && (
-            <span className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-sky-300">
-              <CreditCard className="w-3 h-3" />
-              {paymentMode === 'full'
-                ? `Pago en línea al reservar (${money(upfrontAmount)})`
-                : `Abono en línea de ${money(upfrontAmount)} al reservar; el saldo se paga en el local`}
-            </span>
-          )}
-          {paymentMode !== 'none' && (
-            <span className="block mt-0.5 text-[10px] text-[#e2e8f0]/50">{NO_REFUND_NOTICE}</span>
-          )}
-          {isStaffBooking && (
-            <span className="mt-1 block text-[10px] font-semibold text-amber-300">
-              Estás reservando como personal del negocio: la cita se registra sin cobro en línea.
-            </span>
-          )}
-        </div>
-        <div className="bg-[#1c2128] border border-[#2d333b] px-3 py-1.5 rounded-lg text-right">
-          <span className="block text-[8px] text-[#e2e8f0]/40 font-mono uppercase font-bold">VALOR</span>
-          <span className="font-mono font-bold text-sm text-[#c5a059]">${service.price}</span>
-        </div>
+  const StepLabel = ({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) => (
+    <span className="block text-xs font-bold text-[#e2e8f0]/80 uppercase tracking-widest flex items-center gap-1.5">
+      {icon}
+      <span>{children}</span>
+    </span>
+  );
+
+  /** Hora de fin según la duración del servicio ("11:00" + 45 min → "11:45"). */
+  const endTime = (start: string) => {
+    const [h, m] = start.split(':').map(Number);
+    const total = h * 60 + m + Number(service.duration_minutes || 0);
+    return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  };
+
+  const price = Number(service.price || 0);
+  const payNow = paymentMode === 'none' ? 0 : upfrontAmount;
+  const balance = Math.max(Math.round((price - payNow) * 100) / 100, 0);
+  const submitLabel = loading
+    ? 'Reservando…'
+    : isStaffBooking
+      ? 'Registrar cita'
+      : paymentMode === 'deposit'
+        ? `Reservar y abonar ${money(payNow)}`
+        : paymentMode !== 'none'
+          ? `Reservar y pagar ${money(payNow)}`
+          : 'Confirmar reserva';
+
+  // ------------------------------------------------------------------ PREFACTURA
+  if (reviewing && selectedProfessional && selectedDate && selectedSlot) {
+    const Row = ({ label, children, strong }: { label: string; children: React.ReactNode; strong?: boolean }) => (
+      <div className={`flex justify-between gap-4 ${strong ? 'text-sm font-bold text-[#e2e8f0]' : 'text-xs text-[#e2e8f0]/70'}`}>
+        <span>{label}</span>
+        <span className="text-right font-mono">{children}</span>
       </div>
-
-      <div className="p-6 space-y-6">
-        {/* 1. SELECCIÓN DE PROFESIONAL */}
-        <div className="space-y-3">
-          <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase tracking-widest flex items-center gap-1.5">
-            <User className="w-3.5 h-3.5 text-[#c5a059]" />
-            <span>1. Seleccionar Profesional</span>
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" id="professional-list">
-            {professionals.map((prof) => {
-              const isSelected = selectedProfessional?.id === prof.id;
-              // Formatear días de trabajo de forma legible
-              const profSchedule = schedules.filter((sch) => sch.professional_id === prof.id && sch.branch_id === branch?.id);
-              const daysName = profSchedule.map((sch) => weekDays[sch.weekday - 1]).join(', ');
-              const hours = Array.from(new Set(profSchedule.map((sch) => `${sch.start_time} - ${sch.end_time}`))).join(' / ');
-
-              return (
-                <button
-                  type="button"
-                  key={prof.id}
-                  onClick={() => {
-                    setSelectedProfessional(prof);
-                    setSelectedDate('');
-                    setSelectedSlot('');
-                  }}
-                  className={`flex items-start gap-3 p-3 rounded-lg border text-left transition-all ${
-                    isSelected
-                      ? 'bg-[#c5a059] border-[#c5a059] text-[#0f1115] shadow-lg scale-[1.01]'
-                      : 'bg-[#0f1115] border-[#2d333b] text-[#e2e8f0] hover:border-[#c5a059]/40 hover:bg-white/5'
-                  }`}
-                >
-                  <img
-                    src={prof.avatar_url || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=80&fit=crop"}
-                    alt={prof.name}
-                    className="w-10 h-10 rounded-full object-cover border border-[#2d333b]"
-                    referrerPolicy="no-referrer"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <span className="font-bold text-xs block truncate">{prof.name}</span>
-                    <span className={`text-[10px] block truncate ${isSelected ? 'text-[#0f1115]/80' : 'text-[#e2e8f0]/60'}`}>{prof.specialty}</span>
-                    <span className={`text-[9px] block mt-1 font-medium ${isSelected ? 'text-[#0f1115]/60' : 'text-[#e2e8f0]/40'}`}>
-                      📅 {daysName} ({hours})
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-            {professionals.length === 0 && (
-              <div className="col-span-full bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 flex items-center gap-3 text-amber-300">
-                <AlertCircle className="w-5 h-5 shrink-0" />
-                <div>
-                  <h5 className="text-xs font-bold">Servicio No Disponible</h5>
-                  <p className="text-[11px] text-amber-300/80 mt-0.5">Actualmente no hay ningún profesional habilitado para realizar este servicio. Por favor, contacta con el negocio o selecciona otro servicio.</p>
-                </div>
-              </div>
+    );
+    return (
+      <div className="bg-[#16191f] rounded-xl border border-[#2d333b] overflow-hidden" id="booking-invoice">
+        {/* Encabezado tipo comprobante */}
+        <div className="bg-[#0f1115] border-b border-dashed border-[#2d333b] px-5 py-4 flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <span className="block text-[9px] font-bold uppercase tracking-widest text-[#e2e8f0]/40">Prefactura · resumen de tu reserva</span>
+            <h4 className="font-display italic font-bold text-lg text-[#c5a059] leading-tight truncate">{business.name}</h4>
+            {branch && (
+              <span className="block text-[11px] text-[#e2e8f0]/60 truncate">
+                {branch.name} · {branch.address}
+              </span>
             )}
           </div>
+          <FileText className="w-6 h-6 text-[#c5a059]/60 shrink-0" aria-hidden="true" />
         </div>
 
-        {selectedProfessional && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[#2d333b]">
-            {/* 2. CALENDARIO MENSUAL INTERACTIVO */}
-            <div className="space-y-3">
-              <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase tracking-widest flex items-center gap-1.5">
-                <CalendarIcon className="w-3.5 h-3.5 text-[#c5a059]" />
-                <span>2. Escoger Fecha de Cita</span>
-              </label>
-
-              {/* Controles de Navegación del Mes */}
-              <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-bold text-[#c5a059] uppercase tracking-wider">
-                  {formatMonthYear(currentMonth)}
-                </span>
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    onClick={handlePrevMonth}
-                    className="p-1.5 rounded bg-[#0f1115] border border-[#2d333b] hover:bg-white/5 text-[#e2e8f0]/70 transition-colors"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNextMonth}
-                    className="p-1.5 rounded bg-[#0f1115] border border-[#2d333b] hover:bg-white/5 text-[#e2e8f0]/70 transition-colors"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Cuadrícula de Calendario */}
-              <div className="bg-[#0f1115] border border-[#2d333b] rounded-xl p-3">
-                <div className="grid grid-cols-7 gap-1 text-center mb-1">
-                  {weekDays.map((day) => (
-                    <span key={day} className="text-[10px] font-bold text-[#e2e8f0]/40 uppercase py-1">{day}</span>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-7 gap-1">
-                  {daysGrid.map((date, idx) => {
-                    const today = new Date();
-                    today.setHours(0,0,0,0);
-
-                    const isPast = date < today;
-                    const isCurrentMonth = date.getMonth() === currentMonth.getMonth();
-
-                    // Supabase almacena el día de la semana (1 = Lunes, 7 = Domingo)
-                    // JavaScript getDay() devuelve (0 = Domingo, 1 = Lunes, etc.)
-                    let dayOfWeek = date.getDay();
-                    if (dayOfWeek === 0) dayOfWeek = 7;
-
-                    const worksThisDay = schedules.some(
-                      (sch) => sch.professional_id === selectedProfessional.id && sch.branch_id === branch?.id && sch.weekday === dayOfWeek
-                    );
-                    const maxDate = new Date(today);
-                    maxDate.setDate(maxDate.getDate() + (business.max_advance_days ?? 60));
-                    const isEnabled = !isPast && isCurrentMonth && worksThisDay && date <= maxDate;
-
-                    // Formato para comparar "YYYY-MM-DD" en UTC/Local exacto
-                    const offset = date.getTimezoneOffset();
-                    const localDateStr = new Date(date.getTime() - (offset*60*1000)).toISOString().split('T')[0];
-                    const isSelected = selectedDate === localDateStr;
-
-                    return (
-                      <button
-                        type="button"
-                        key={idx}
-                        disabled={!isEnabled}
-                        onClick={() => {
-                          setSelectedDate(localDateStr);
-                          setSelectedSlot('');
-                        }}
-                        className={`aspect-square text-xs font-semibold rounded-lg flex flex-col items-center justify-center transition-all ${
-                          !isCurrentMonth
-                            ? 'text-[#e2e8f0]/20'
-                            : !isEnabled
-                            ? 'text-[#e2e8f0]/20 bg-transparent cursor-not-allowed line-through'
-                            : isSelected
-                            ? 'bg-[#c5a059] text-[#0f1115] font-bold shadow-md'
-                            : 'bg-[#1c2128] border border-[#2d333b] text-[#e2e8f0] hover:bg-white/5'
-                        }`}
-                      >
-                        <span>{date.getDate()}</span>
-                        {isEnabled && !isSelected && (
-                          <span className="w-1.5 h-1.5 bg-[#c5a059] rounded-full mt-0.5" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* 3. SELECCIÓN DE HORA DISPONIBLE */}
-            <div className="space-y-3">
-              <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase tracking-widest flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#c5a059]" />
-                <span>3. Horas Disponibles</span>
-              </label>
-
-              {!selectedDate ? (
-                <div className="flex flex-col items-center justify-center h-48 border border-dashed border-[#2d333b] rounded-xl bg-[#0f1115]/50 text-center p-4">
-                  <CalendarIcon className="w-8 h-8 text-[#c5a059]/40 mb-2" />
-                  <span className="text-xs font-medium text-[#e2e8f0]/40">Selecciona un día habilitado en el calendario para calcular su disponibilidad</span>
-                </div>
-              ) : loading ? (
-                <div className="flex items-center justify-center h-48 bg-[#0f1115] rounded-xl border border-[#2d333b]">
-                  <span className="text-xs font-mono text-[#c5a059] animate-pulse">Analizando agenda operacional...</span>
-                </div>
-              ) : availableSlots.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-48 border border-red-900/30 rounded-xl bg-red-950/20 text-center p-4">
-                  <AlertCircle className="w-8 h-8 text-red-400 mb-2" />
-                  <span className="text-xs font-bold text-red-400">Sin Horas Disponibles</span>
-                  <p className="text-[10px] text-red-400/60 mt-1">El profesional se encuentra completamente agendado o fuera de su jornada este día.</p>
-                </div>
+        <div className="p-5 space-y-4">
+          {/* Cliente y cita */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="bg-[#0f1115] border border-[#2d333b] rounded-lg p-3">
+              <span className="block text-[9px] font-bold uppercase tracking-widest text-[#e2e8f0]/40 mb-1">Cliente</span>
+              {currentUser ? (
+                <>
+                  <span className="block font-semibold text-[#e2e8f0] truncate">{currentUser.full_name || currentUser.email}</span>
+                  <span className="block text-[#e2e8f0]/50 truncate">{currentUser.email}</span>
+                </>
               ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 max-h-56 overflow-y-auto p-1.5 border border-[#2d333b]/60 bg-[#0f1115]/30 rounded-xl" id="available-slots">
-                  {availableSlots.map((slot) => {
-                    const isSelected = selectedSlot === slot;
-                    return (
-                      <button
-                        type="button"
-                        key={slot}
-                        onClick={() => setSelectedSlot(slot)}
-                        className={`py-2 px-3 rounded-lg border text-center font-mono font-bold text-xs transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#c5a059] border-[#c5a059] text-[#0f1115] shadow-md scale-[1.03]'
-                            : 'bg-[#0f1115] border-[#2d333b] text-[#e2e8f0] hover:border-[#c5a059]/40 hover:bg-white/5'
-                        }`}
-                      >
-                        {slot}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Notas de la Cita */}
-              {selectedSlot && (
-                <div className="space-y-1.5 pt-3 border-t border-[#2d333b]">
-                  <label className="block text-[10px] font-bold text-[#e2e8f0]/60 uppercase flex items-center gap-1">
-                    <FileText className="w-3 h-3 text-[#c5a059]" />
-                    <span>Notas especiales o requerimientos:</span>
-                  </label>
-                  <textarea
-                    rows={2}
-                    placeholder="Ej. Alergias, indicaciones específicas..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
-                  />
-                </div>
+                <span className="block text-[#e2e8f0]/60">Ingresa para completar la reserva</span>
               )}
             </div>
-          </div>
-        )}
-
-        {/* Notificación de Error */}
-        {error && (
-          <div className="bg-red-950/20 border border-red-900/40 text-red-400 text-xs p-3.5 rounded-lg flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
-            <p className="font-semibold">{error}</p>
-          </div>
-        )}
-
-        {/* Acciones de Booking */}
-        {selectedSlot && (
-          <div className="pt-4 border-t border-[#2d333b] flex items-center justify-between bg-[#0f1115] p-4 -mx-6 -mb-6">
-            <div className="text-left">
-              <span className="block text-[8px] font-bold text-[#e2e8f0]/40 uppercase tracking-widest">Notas especiales o requerimientos</span>
-              <span className="block text-xs font-semibold text-[#e2e8f0]">
-                📅 {selectedDate} a las {selectedSlot} • {selectedProfessional?.name}
+            <div className="bg-[#0f1115] border border-[#2d333b] rounded-lg p-3">
+              <span className="block text-[9px] font-bold uppercase tracking-widest text-[#e2e8f0]/40 mb-1">Cita</span>
+              <span className="block font-semibold text-[#e2e8f0] first-letter:uppercase">{prettyDate(selectedDate)}</span>
+              <span className="block text-[#e2e8f0]/60">
+                {selectedSlot} – {endTime(selectedSlot)} · con {selectedProfessional.name}
               </span>
             </div>
+          </div>
 
+          {/* Detalle */}
+          <div className="border border-[#2d333b] rounded-lg overflow-hidden">
+            <div className="grid grid-cols-[1fr_auto_auto] gap-3 bg-[#0f1115] px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-[#e2e8f0]/40">
+              <span>Detalle</span>
+              <span className="text-center">Cant.</span>
+              <span className="text-right">Valor</span>
+            </div>
+            <div className="grid grid-cols-[1fr_auto_auto] gap-3 px-3 py-2.5 text-xs items-center">
+              <span className="min-w-0">
+                <span className="block font-semibold text-[#e2e8f0] truncate">{service.name}</span>
+                <span className="block text-[10px] text-[#e2e8f0]/50">{service.duration_minutes} min</span>
+              </span>
+              <span className="text-center font-mono text-[#e2e8f0]/70">1</span>
+              <span className="text-right font-mono text-[#e2e8f0]">{money(price)}</span>
+            </div>
+          </div>
+
+          {/* Totales */}
+          <div className="space-y-1.5 border-t border-dashed border-[#2d333b] pt-3">
+            <Row label="Subtotal">{money(price)}</Row>
+            <Row label="Total" strong><span className="text-[#c5a059]">{money(price)}</span></Row>
+            {paymentMode !== 'none' && (
+              <>
+                <Row label={paymentMode === 'deposit' ? `Abono en línea ahora (${service.deposit_percent || 50} %)` : 'Pago en línea ahora'}>
+                  <span className="text-sky-300 font-bold">{money(payNow)}</span>
+                </Row>
+                {balance > 0 && <Row label="Saldo a pagar en el local">{money(balance)}</Row>}
+              </>
+            )}
+            {paymentMode === 'none' && !isStaffBooking && <Row label="Forma de pago">En el local</Row>}
+            <p className="text-[10px] text-[#e2e8f0]/40 pt-1">
+              Valores en USD. Este resumen no es un comprobante tributario; la factura la emite el negocio.
+            </p>
+          </div>
+
+          {/* Notas */}
+          <label className="block space-y-1.5">
+            <span className="block text-[10px] font-bold text-[#e2e8f0]/60 uppercase flex items-center gap-1">
+              <FileText className="w-3 h-3 text-[#c5a059]" />
+              Notas para el negocio (opcional)
+            </span>
+            <textarea
+              rows={2}
+              placeholder="Ej. alergias o indicaciones especiales"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              maxLength={500}
+              className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+            />
+          </label>
+
+          {/* Condiciones */}
+          <ul className="text-[10px] text-[#e2e8f0]/50 space-y-1 list-disc pl-4">
+            {paymentMode !== 'none' && <li>{NO_REFUND_NOTICE}</li>}
+            {business.cancellation_hours != null && business.cancellation_hours > 0 && (
+              <li>Puedes cancelar desde "Mis Reservas" hasta {business.cancellation_hours} h antes de la cita.</li>
+            )}
+            {isStaffBooking && <li className="text-amber-300">Estás registrando la cita como personal del negocio: no se cobra en línea.</li>}
+          </ul>
+
+          {error && (
+            <div className="bg-[#0f1115] border border-red-500/50 text-red-300 text-xs p-3.5 rounded-lg flex items-center gap-2" role="alert">
+              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+              <p className="font-semibold">{error}</p>
+            </div>
+          )}
+
+          <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end pt-1">
+            <button
+              type="button"
+              onClick={() => { setReviewing(false); setError(''); }}
+              className="w-full sm:w-auto border border-[#2d333b] hover:border-[#c5a059]/50 text-[#e2e8f0]/80 text-xs font-bold uppercase tracking-wider px-5 py-3 rounded-lg"
+            >
+              Modificar cita
+            </button>
             {currentUser ? (
               <button
                 type="button"
                 onClick={handleBookingSubmit}
                 disabled={loading}
-                className="bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115] text-xs font-bold uppercase tracking-wider px-5 py-2.5 rounded-lg flex items-center gap-1.5 shadow-md transition-all active:scale-[0.98]"
+                className="w-full sm:w-auto bg-[#c5a059] hover:bg-[#b08d4a] disabled:opacity-60 text-[#0f1115] text-xs font-bold uppercase tracking-wider px-6 py-3 rounded-lg flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98]"
                 id="booking-confirm-btn"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#0f1115] animate-pulse" />
-                <span>{loading ? 'Reservando…' : isStaffBooking ? 'Registrar cita' : paymentMode === 'deposit' ? 'Reservar y abonar' : paymentMode !== 'none' ? 'Reservar y pagar' : 'Confirmar Reserva'}</span>
+                {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                <span>{submitLabel}</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={onRequireAuth}
-                className="bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115] text-xs font-bold uppercase tracking-wider px-5 py-2.5 rounded-lg flex items-center gap-1 shadow-md"
+                className="w-full sm:w-auto bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115] text-xs font-bold uppercase tracking-wider px-6 py-3 rounded-lg shadow-md"
                 id="booking-auth-required-btn"
               >
-                <span>Ingresar para Reservar</span>
+                Ingresa para reservar
               </button>
             )}
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ------------------------------------------------------------------ CITA: profesional + día + hora
+  return (
+    <div className="bg-[#16191f] rounded-xl border border-[#2d333b] overflow-hidden" id="booking-wizard">
+      {(paymentMode !== 'none' || isStaffBooking) && (
+        <div className="bg-[#0f1115] border-b border-[#2d333b] px-5 py-2.5">
+          {paymentMode !== 'none' && (
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-sky-300">
+              <CreditCard className="w-3.5 h-3.5" />
+              {paymentMode === 'full'
+                ? `Pago en línea al reservar (${money(upfrontAmount)})`
+                : `Abono en línea de ${money(upfrontAmount)} al reservar; el saldo se paga en el local`}
+            </span>
+          )}
+          {isStaffBooking && (
+            <span className="block text-[11px] font-semibold text-amber-300">
+              Estás reservando como personal del negocio: la cita se registra sin cobro en línea.
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="p-4 sm:p-5 space-y-4">
+        {professionals.length === 0 ? (
+          <Notice>
+            <h5 className="text-xs font-bold text-[#e2e8f0]">Servicio no disponible en esta sucursal</h5>
+            <p className="text-[11px] text-[#e2e8f0]/70 mt-0.5">Ningún profesional atiende este servicio aquí. Elige otro servicio u otra sucursal, o escribe al negocio.</p>
+          </Notice>
+        ) : (
+          <>
+            {/* Profesional: fila horizontal de opciones */}
+            <div className="space-y-2">
+              <StepLabel icon={<User className="w-3.5 h-3.5 text-[#c5a059]" />}>Profesional</StepLabel>
+              <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]" id="professional-list" role="radiogroup" aria-label="Profesional">
+                {professionals.map((prof) => {
+                  const active = selectedProfessional?.id === prof.id;
+                  return (
+                    <button
+                      type="button"
+                      key={prof.id}
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        if (active) return;
+                        setSelectedProfessional(prof);
+                        setSelectedDate('');
+                        setSelectedSlot('');
+                      }}
+                      className={`shrink-0 flex items-center gap-2.5 pl-1.5 pr-3.5 py-1.5 rounded-full border text-left transition-all ${
+                        active
+                          ? 'bg-[#c5a059] border-[#c5a059] text-[#0f1115]'
+                          : 'bg-[#0f1115] border-[#2d333b] text-[#e2e8f0] hover:border-[#c5a059]/50'
+                      }`}
+                    >
+                      {prof.avatar_url ? (
+                        <img src={prof.avatar_url} alt="" className="w-8 h-8 rounded-full object-cover" referrerPolicy="no-referrer" />
+                      ) : (
+                        <span className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${active ? 'bg-[#0f1115]/20' : 'bg-[#c5a059]/15 text-[#c5a059]'}`}>
+                          {prof.name.charAt(0)}
+                        </span>
+                      )}
+                      <span className="min-w-0">
+                        <span className="block text-xs font-bold leading-tight truncate max-w-[150px]">{prof.name}</span>
+                        {prof.specialty && (
+                          <span className={`block text-[10px] leading-tight truncate max-w-[150px] ${active ? 'text-[#0f1115]/70' : 'text-[#e2e8f0]/50'}`}>{prof.specialty}</span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Día y hora, lado a lado en pantallas grandes */}
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(0,360px)_1fr] gap-4 md:gap-6">
+              <div className="space-y-2">
+                <StepLabel icon={<CalendarIcon className="w-3.5 h-3.5 text-[#c5a059]" />}>Día</StepLabel>
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-xs font-bold text-[#c5a059] uppercase tracking-wider">{formatMonthYear(currentMonth)}</span>
+                  <div className="flex gap-1">
+                    <button type="button" onClick={handlePrevMonth} aria-label="Mes anterior" className="p-1.5 rounded bg-[#0f1115] border border-[#2d333b] hover:bg-white/5 text-[#e2e8f0]/70">
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button type="button" onClick={handleNextMonth} aria-label="Mes siguiente" className="p-1.5 rounded bg-[#0f1115] border border-[#2d333b] hover:bg-white/5 text-[#e2e8f0]/70">
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+            {/* Cuadrícula de Calendario */}
+            <div className="bg-[#0f1115] border border-[#2d333b] rounded-xl p-3">
+              <div className="grid grid-cols-7 gap-1 text-center mb-1">
+                {weekDays.map((day) => (
+                  <span key={day} className="text-[10px] font-bold text-[#e2e8f0]/40 uppercase py-1">{day}</span>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7 gap-1">
+                {daysGrid.map((date, idx) => {
+                  const today = new Date();
+                  today.setHours(0,0,0,0);
+
+                  const isPast = date < today;
+                  const isCurrentMonth = date.getMonth() === currentMonth.getMonth();
+
+                  // Supabase almacena el día de la semana (1 = Lunes, 7 = Domingo)
+                  // JavaScript getDay() devuelve (0 = Domingo, 1 = Lunes, etc.)
+                  let dayOfWeek = date.getDay();
+                  if (dayOfWeek === 0) dayOfWeek = 7;
+
+                  const worksThisDay = schedules.some(
+                    (sch) => sch.professional_id === selectedProfessional?.id && sch.branch_id === branch?.id && sch.weekday === dayOfWeek
+                  );
+                  const maxDate = new Date(today);
+                  maxDate.setDate(maxDate.getDate() + (business.max_advance_days ?? 60));
+                  const isEnabled = Boolean(selectedProfessional) && !isPast && isCurrentMonth && worksThisDay && date <= maxDate;
+
+                  // Formato para comparar "YYYY-MM-DD" en UTC/Local exacto
+                  const offset = date.getTimezoneOffset();
+                  const localDateStr = new Date(date.getTime() - (offset*60*1000)).toISOString().split('T')[0];
+                  const isSelected = selectedDate === localDateStr;
+
+                  return (
+                    <button
+                      type="button"
+                      key={idx}
+                      disabled={!isEnabled}
+                      onClick={() => {
+                        setSelectedDate(localDateStr);
+                        setSelectedSlot('');
+                      }}
+                      aria-label={`${date.getDate()}${isEnabled ? ' disponible' : ' no disponible'}`}
+                      className={`aspect-square text-xs font-semibold rounded-lg flex flex-col items-center justify-center transition-all ${
+                        !isCurrentMonth
+                          ? 'text-[#e2e8f0]/20'
+                          : !isEnabled
+                          ? 'text-[#e2e8f0]/25 bg-transparent cursor-not-allowed'
+                          : isSelected
+                          ? 'bg-[#c5a059] text-[#0f1115] font-bold shadow-md'
+                          : 'bg-[#1c2128] border border-[#2d333b] text-[#e2e8f0] hover:bg-white/5'
+                      }`}
+                    >
+                      <span>{date.getDate()}</span>
+                      {isEnabled && !isSelected && (
+                        <span className="w-1.5 h-1.5 bg-[#c5a059] rounded-full mt-0.5" />
+                      )}
+                    </button>
+                  );
+                })}
+                </div>
+              </div>
+              </div>
+
+              <div className="space-y-2">
+                <StepLabel icon={<Clock className="w-3.5 h-3.5 text-[#c5a059]" />}>
+                  Hora{selectedDate && <span className="normal-case tracking-normal font-semibold text-[#c5a059]"> · {prettyDate(selectedDate)}</span>}
+                </StepLabel>
+                {!selectedProfessional ? (
+                  <div className="flex items-center justify-center h-32 md:h-[calc(100%-1.75rem)] border border-dashed border-[#2d333b] rounded-xl text-xs text-[#e2e8f0]/40 text-center p-4">
+                    Elige primero un profesional
+                  </div>
+                ) : !selectedDate ? (
+                  <div className="flex items-center justify-center h-32 md:h-[calc(100%-1.75rem)] border border-dashed border-[#2d333b] rounded-xl text-xs text-[#e2e8f0]/40 text-center p-4">
+                    Elige un día marcado con punto dorado
+                  </div>
+                ) : loading && !availableSlots.length ? (
+                  <div className="flex items-center justify-center gap-2 h-32 bg-[#0f1115] rounded-xl border border-[#2d333b] text-xs text-[#c5a059]">
+                    <Loader2 className="w-4 h-4 animate-spin" /> Buscando horarios…
+                  </div>
+                ) : availableSlots.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-1.5 h-32 border border-[#2d333b] rounded-xl bg-[#0f1115] text-center p-4">
+                    <AlertCircle className="w-5 h-5 text-red-400" />
+                    <span className="text-xs font-bold text-[#e2e8f0]">No quedan horas este día</span>
+                    <span className="text-[11px] text-[#e2e8f0]/50">Elige otro día en el calendario</span>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 md:max-h-[320px] md:overflow-y-auto md:pr-1" id="available-slots" role="radiogroup" aria-label="Horas disponibles">
+                    {availableSlots.map((slot) => {
+                      const isSelected = selectedSlot === slot;
+                      return (
+                        <button
+                          type="button"
+                          key={slot}
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => setSelectedSlot(slot)}
+                          className={`py-2.5 rounded-lg border text-center font-mono font-bold text-xs transition-all ${
+                            isSelected
+                              ? 'bg-[#c5a059] border-[#c5a059] text-[#0f1115] shadow-md'
+                              : 'bg-[#0f1115] border-[#2d333b] text-[#e2e8f0] hover:border-[#c5a059]/50 hover:bg-white/5'
+                          }`}
+                        >
+                          {slot}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+
+        {error && (
+          <div className="bg-[#0f1115] border border-red-500/50 text-red-300 text-xs p-3.5 rounded-lg flex items-center gap-2" role="alert">
+            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+            <p className="font-semibold">{error}</p>
+          </div>
         )}
       </div>
+
+      {/* Barra inferior: resumen corto y paso a la prefactura */}
+      {selectedSlot && (
+        <div className="sticky bottom-0 z-10 border-t border-[#2d333b] bg-[#0f1115]/95 backdrop-blur px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="block text-xs font-semibold text-[#e2e8f0] first-letter:uppercase truncate">
+              {prettyDate(selectedDate)} · {selectedSlot}
+            </span>
+            <span className="block text-[11px] text-[#e2e8f0]/60 truncate">
+              {selectedProfessional?.name} · <span className="font-mono text-[#c5a059]">{money(price)}</span>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => { setReviewing(true); setError(''); }}
+            className="shrink-0 bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115] text-xs font-bold uppercase tracking-wider px-5 py-3 rounded-lg flex items-center gap-1.5 shadow-md active:scale-[0.98]"
+            id="booking-review-btn"
+          >
+            Continuar <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

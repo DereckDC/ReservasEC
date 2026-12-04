@@ -17,16 +17,17 @@ export async function downloadTicket(apt: Appointment) {
     console.error('Error al recuperar precio para la pre-factura:', err);
   }
 
-  const ivaRate = 0.21; // 21% de IVA estándar
-  const subtotal = price / (1 + ivaRate);
-  const ivaAmount = price - subtotal;
+  // Ecuador usa dólares (USD). El desglose de IVA va en la factura electrónica del SRI, no en este resumen.
+  const usd = (n: number) => `$${Number(n || 0).toFixed(2)}`;
+  const paid = Number((apt as any).amount_paid || 0);
+  const pending = Math.max(Math.round((price - paid) * 100) / 100, 0);
 
-  const dateStr = new Date().toLocaleDateString('es-ES', {
+  const dateStr = new Date().toLocaleDateString('es-EC', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric'
   });
-  const timeStr = new Date().toLocaleTimeString('es-ES', {
+  const timeStr = new Date().toLocaleTimeString('es-EC', {
     hour: '2-digit',
     minute: '2-digit'
   });
@@ -177,9 +178,9 @@ export async function downloadTicket(apt: Appointment) {
   doc.text(apt.service_name || 'Servicio de Bienestar', 18, y);
   doc.setFont('Helvetica', 'normal');
   doc.text('1', 128, y);
-  doc.text(`EUR ${price.toFixed(2)}`, 145, y);
+  doc.text(usd(price), 145, y);
   doc.setFont('Helvetica', 'bold');
-  doc.text(`EUR ${price.toFixed(2)}`, 175, y);
+  doc.text(usd(price), 175, y);
 
   // Detalles adicionales abajo de la descripción
   y += 4.5;
@@ -200,13 +201,13 @@ export async function downloadTicket(apt: Appointment) {
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
-  doc.text('Subtotal (Base Imponible):', breakX, y);
-  doc.text('I.V.A. (21% Incluido):', breakX, y + 5);
+  doc.text('Pagado en línea:', breakX, y);
+  doc.text('Saldo pendiente:', breakX, y + 5);
 
   doc.setTextColor(COLOR_DARK[0], COLOR_DARK[1], COLOR_DARK[2]);
   doc.setFont('Helvetica', 'bold');
-  doc.text(`EUR ${subtotal.toFixed(2)}`, 175, y);
-  doc.text(`EUR ${ivaAmount.toFixed(2)}`, 175, y + 5);
+  doc.text(usd(paid), 175, y);
+  doc.text(usd(pending), 175, y + 5);
 
   // Línea divisoria de total
   doc.setDrawColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
@@ -220,9 +221,9 @@ export async function downloadTicket(apt: Appointment) {
   doc.setTextColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
   doc.setFont('Helvetica', 'bold');
   doc.setFontSize(9.5);
-  doc.text('TOTAL ESTIMADO A PAGAR:', breakX + 3, y + 1);
+  doc.text('TOTAL (USD):', breakX + 3, y + 1);
   doc.setTextColor(255, 255, 255);
-  doc.text(`EUR ${price.toFixed(2)}`, 173, y + 1);
+  doc.text(usd(price), 173, y + 1);
 
   // 6. CONDICIONES Y POLÍTICAS
   y += 16;

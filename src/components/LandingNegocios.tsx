@@ -402,6 +402,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
             {[
               'El dinero va directo a tu cuenta de PayPhone Business',
               'El horario se aparta mientras el cliente paga y se libera si no completa el pago',
+              'Política clara: reembolso solo si el cliente cancela dentro de las 24 h siguientes a su pago',
               'Reembolsos desde tu panel con un clic',
               'Tus credenciales se guardan cifradas y nunca se exponen',
             ].map((t) => (

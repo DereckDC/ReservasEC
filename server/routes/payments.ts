@@ -309,7 +309,14 @@ paymentsRouter.post(
     if (rawId === undefined || rawId === null || rawId === '' || req.body?.cancelled) {
       const user = await getRequestUser(req);
       if (!user || user.id !== payment.client_id) throw new HttpError(403, 'No autorizado');
-      const updated = await applyResult({ clientTransactionId, approved: false, response: { cancelledByUser: true } });
+      // Se guarda la query con la que volvió PayPhone para poder diagnosticar rechazos automáticos
+      const returnQuery = typeof req.body?.returnQuery === 'string' ? req.body.returnQuery.slice(0, 500) : null;
+      console.warn('[payphone] Retorno sin id de transacción:', clientTransactionId, returnQuery);
+      const updated = await applyResult({
+        clientTransactionId,
+        approved: false,
+        response: { cancelledByUser: Boolean(req.body?.cancelled), returnQuery },
+      });
       res.json({ success: true, payment: await paymentSummary(updated) });
       return;
     }

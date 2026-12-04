@@ -1,13 +1,111 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import {
-  ArrowLeft, MapPin, Phone, Award, Image as ImageIcon, Check, Star, Calendar as CalendarIcon, Briefcase, Clock, DollarSign,
-  ChevronLeft, ChevronRight, FileText, Maximize2, Grid, X, ZoomIn, Eye
+  Info, ArrowLeft, MapPin, Phone, Award, Image as ImageIcon, Check, Calendar as CalendarIcon, Briefcase, Clock,
+  ChevronLeft, ChevronRight, FileText, Maximize2, Grid, X, ZoomIn, Eye, LocateFixed, Navigation, Loader2
 } from 'lucide-react';
 import { db } from '../lib/db';
 import { Branch, BranchService, Business, Service, Professional, ProfessionalSchedule, Profile } from '../types';
-import BookingCalendar from './BookingCalendar';
+import BookingCalendar, { BookingJumpStep, BookingProgress } from './BookingCalendar';
 import { useSeo } from '../lib/seo';
 import ReviewList from './ReviewList';
+import { money } from '../lib/format';
+import { branchPoint, directionsUrl, distanceKm, formatDistance, LatLng } from '../lib/geo';
+import type { MapPoint } from './BranchMap';
+
+// Leaflet pesa ~40 KB: se carga solo al abrir la página de un negocio
+const BranchMap = lazy(() => import('./BranchMap'));
+
+/** Desplaza suavemente hasta un bloque, dejando aire para la cabecera fija. */
+const scrollToEl = (el: HTMLElement | null) => {
+  if (!el) return;
+  const top = el.getBoundingClientRect().top + window.scrollY - 80;
+  window.scrollTo({ top, behavior: 'smooth' });
+};
+
+export interface StepItem {
+  key: string;
+  label: string;
+  value?: string | null;
+  done: boolean;
+  /** Se puede tocar para volver a este paso */
+  onClick?: () => void;
+}
+
+/** Barra horizontal de pasos, fija bajo la cabecera. */
+function Stepper({ steps, top, onBack, backLabel }: { steps: StepItem[]; top: number; onBack: () => void; backLabel: string }) {
+  const currentIndex = Math.max(steps.findIndex((st) => !st.done), 0);
+  const listRef = useRef<HTMLOListElement>(null);
+
+  // En móviles la barra se desplaza sola para mostrar el paso actual
+  useEffect(() => {
+    const el = listRef.current?.querySelector('[aria-current="step"]') as HTMLElement | null;
+    el?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [currentIndex]);
+
+  return (
+    <nav
+      aria-label="Pasos de la reserva"
+      className="sticky z-30 -mx-4 sm:mx-0 px-4 sm:px-0 py-2 bg-[#f8fafc]/90 backdrop-blur-md"
+      style={{ top }}
+    >
+      <div className="flex items-stretch gap-1.5 bg-[#1c2128] border border-[#2d333b] rounded-2xl p-1.5 shadow-lg">
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label={backLabel}
+        title={backLabel}
+        className="shrink-0 flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 bg-[#0f1115] border border-[#2d333b] hover:border-[#c5a059] text-[#e2e8f0]/80 hover:text-[#c5a059] text-[10px] font-bold uppercase tracking-wider transition-colors"
+        id="detail-back-btn"
+      >
+        <ArrowLeft className="w-4 h-4 text-[#c5a059]" />
+        <span className="hidden sm:inline">Atrás</span>
+      </button>
+      <ol ref={listRef} className="flex flex-1 min-w-0 items-stretch gap-1 overflow-x-auto [scrollbar-width:none]">
+        {steps.map((st, i) => {
+          const current = i === currentIndex && !st.done;
+          const clickable = Boolean(st.onClick) && (st.done || current);
+          return (
+            <li key={st.key} className="flex items-center flex-1 min-w-[116px] md:min-w-0">
+              <button
+                type="button"
+                disabled={!clickable}
+                onClick={st.onClick}
+                aria-current={current ? 'step' : undefined}
+                className={`w-full flex items-center gap-2 rounded-xl px-2 py-1.5 text-left transition-colors ${
+                  current ? 'bg-[#c5a059]/15' : clickable ? 'hover:bg-white/5' : ''
+                } disabled:cursor-default`}
+                title={st.done && st.onClick ? `Cambiar ${st.label.toLowerCase()}` : undefined}
+              >
+                <span
+                  className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[11px] font-bold border ${
+                    st.done
+                      ? 'bg-[#c5a059] border-[#c5a059] text-[#0f1115]'
+                      : current
+                        ? 'border-[#c5a059] text-[#c5a059]'
+                        : 'border-[#2d333b] text-[#e2e8f0]/35'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {st.done ? <Check className="w-3.5 h-3.5" /> : i + 1}
+                </span>
+                <span className="min-w-0">
+                  <span className={`block truncate text-[10px] font-bold uppercase tracking-wider ${st.done || current ? 'text-[#e2e8f0]/80' : 'text-[#e2e8f0]/35'}`}>
+                    {st.label}
+                  </span>
+                  <span className={`block text-[11px] truncate max-w-[110px] first-letter:uppercase ${st.value ? 'text-[#c5a059]' : 'text-[#e2e8f0]/25'}`}>
+                    {st.value || (current ? 'Elige…' : '—')}
+                  </span>
+                </span>
+              </button>
+              {i < steps.length - 1 && <span className={`hidden md:block w-3 h-px shrink-0 ${st.done ? 'bg-[#c5a059]/60' : 'bg-[#2d333b]'}`} aria-hidden="true" />}
+            </li>
+          );
+        })}
+      </ol>
+      </div>
+    </nav>
+  );
+}
 
 interface BusinessDetailProps {
   slug: string;
@@ -51,17 +149,28 @@ export default function BusinessDetail({
   const selectedBranch = branches.find((b) => b.id === selectedBranchId) || null;
   const multiBranch = branches.length > 1;
 
-  // Catálogo de la sucursal elegida: solo servicios activos allí y con su precio propio
+  const [professionals, setProfessionals] = useState<Professional[]>([]);
+
+  // Catálogo de la sucursal elegida: solo servicios activos allí, con su precio propio
+  // y que algún profesional atienda en esa sucursal (si no, no se podría reservar)
   const services: Service[] = React.useMemo(() => {
     if (!selectedBranch) return allServices;
+    const bookable = (srvId: string) =>
+      professionals.some(
+        (p) =>
+          p.is_active !== false &&
+          p.service_ids?.includes(srvId) &&
+          schedules.some((sch) => sch.professional_id === p.id && sch.branch_id === selectedBranch.id)
+      );
     return allServices
       .map((srv) => {
         const row = branchServices.find((bs) => bs.branch_id === selectedBranch.id && bs.service_id === srv.id);
         if (row && !row.is_active) return null;
+        if (!bookable(srv.id)) return null;
         return row && row.price_override !== null ? { ...srv, price: row.price_override } : srv;
       })
       .filter(Boolean) as Service[];
-  }, [allServices, branchServices, selectedBranch]);
+  }, [allServices, branchServices, selectedBranch, professionals, schedules]);
 
   const contactAddress = selectedBranch?.address || business?.address || '';
   const contactPhone = selectedBranch?.phone || business?.phone || '';
@@ -79,7 +188,6 @@ export default function BusinessDetail({
     image: business?.cover_url,
     skip: !business,
   });
-  const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [showCertModal, setShowCertModal] = useState<boolean>(false);
   const [showGalleryModal, setShowGalleryModal] = useState<boolean>(false);
@@ -88,6 +196,156 @@ export default function BusinessDetail({
   const [loading, setLoading] = useState<boolean>(true);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number>(0);
   const [activeServiceImages, setActiveServiceImages] = useState<Record<string, string>>({});
+  const [userLocation, setUserLocation] = useState<LatLng | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState('');
+  const branchStepRef = useRef<HTMLDivElement>(null);
+  const stepsTopRef = useRef<HTMLDivElement>(null);
+  const [activeStep, setActiveStep] = useState<'branch' | 'service' | 'agenda'>('service');
+  const [progress, setProgress] = useState<BookingProgress | null>(null);
+  const [jumpTo, setJumpTo] = useState<{ step: BookingJumpStep; nonce: number } | null>(null);
+  const [showLocation, setShowLocation] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(64);
+
+  useEffect(() => {
+    const header = document.getElementById('main-header');
+    if (!header) return;
+    const update = () => setHeaderHeight(header.offsetHeight);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, []);
+
+  /** Al cambiar de paso, si el inicio quedó fuera de la vista, subir hasta la barra de pasos. */
+  const focusSteps = () =>
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        const el = stepsTopRef.current;
+        if (!el) return;
+        const top = el.getBoundingClientRect().top;
+        if (top < headerHeight) window.scrollTo({ top: top + window.scrollY - headerHeight, behavior: 'smooth' });
+      }, 40)
+    );
+  const serviceStepRef = useRef<HTMLDivElement>(null);
+  const bookingStepRef = useRef<HTMLDivElement>(null);
+
+  // Puntos del mapa (memo: el mapa no se redibuja en cada render)
+  const mapPoints: MapPoint[] = React.useMemo(
+    () =>
+      branches
+        .map((b) => {
+          const p = branchPoint(b);
+          return p ? { ...p, id: b.id, label: b.name, sublabel: b.address } : null;
+        })
+        .filter(Boolean) as MapPoint[],
+    [branches]
+  );
+
+  // Distancia de cada sucursal al usuario (si compartió su ubicación)
+  const distances: Record<string, number> = React.useMemo(() => {
+    if (!userLocation) return {};
+    return Object.fromEntries(mapPoints.map((p) => [p.id, distanceKm(userLocation, p)]));
+  }, [userLocation, mapPoints]);
+  const nearestId = React.useMemo(() => {
+    const entries = Object.entries(distances);
+    return entries.length ? entries.sort((a, b) => a[1] - b[1])[0][0] : null;
+  }, [distances]);
+  const sortedBranches = React.useMemo(
+    () => (userLocation ? [...branches].sort((a, b) => (distances[a.id] ?? 1e9) - (distances[b.id] ?? 1e9)) : branches),
+    [branches, distances, userLocation]
+  );
+
+  const locateUser = () => {
+    if (!('geolocation' in navigator)) {
+      setLocationError('Tu navegador no permite obtener la ubicación.');
+      return;
+    }
+    setLocating(true);
+    setLocationError('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setLocating(false);
+      },
+      (err) => {
+        setLocating(false);
+        setLocationError(
+          err.code === err.PERMISSION_DENIED
+            ? 'No diste permiso de ubicación. Puedes activarlo en el candado de la barra de direcciones.'
+            : 'No pudimos obtener tu ubicación. Inténtalo de nuevo.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
+
+  const chooseBranch = (br: Branch) => {
+    if (br.id === selectedBranchId) return;
+    setSelectedBranchId(br.id);
+    setSelectedService(null);
+    onBranchChange?.(br.slug);
+  };
+
+  const chooseService = (srv: Service) => {
+    setSelectedService(srv);
+    setProgress(null);
+    setActiveStep('agenda');
+    focusSteps();
+  };
+
+  const goToStep = (step: 'branch' | 'service') => {
+    setActiveStep(step);
+    setProgress(null);
+    focusSteps();
+  };
+
+  const jump = (step: BookingJumpStep) => {
+    setActiveStep('agenda');
+    setJumpTo({ step, nonce: Date.now() });
+    focusSteps();
+  };
+
+  // Avance del cliente dentro de la agenda: subir a la barra si el siguiente paso quedó arriba
+  useEffect(() => {
+    if (activeStep === 'agenda') focusSteps();
+  }, [progress?.reviewing]);
+
+  const shortDate = (ymd?: string | null) => {
+    if (!ymd) return null;
+    const [y, m, d] = ymd.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('es-EC', { weekday: 'short', day: 'numeric', month: 'short' });
+  };
+
+  const inAgenda = activeStep === 'agenda' && Boolean(selectedService);
+  const firstStep = multiBranch ? 'branch' : 'service';
+  // La cabecera completa (galería + info) solo en el primer paso; luego se reduce
+  const showFullHero = activeStep === firstStep && !inAgenda;
+
+  /** Botón fijo "Atrás": retrocede un paso; en el primero vuelve al catálogo. */
+  const goBack = () => {
+    if (inAgenda) {
+      if (progress?.reviewing) return jump('schedule');
+      return goToStep('service');
+    }
+    if (activeStep === 'service' && multiBranch) return goToStep('branch');
+    onBack();
+  };
+  const steps: StepItem[] = [
+    ...(multiBranch
+      ? [{ key: 'branch', label: 'Sucursal', value: selectedBranch?.name, done: activeStep !== 'branch', onClick: () => goToStep('branch') }]
+      : []),
+    { key: 'service', label: 'Servicio', value: selectedService?.name, done: inAgenda, onClick: () => goToStep('service') },
+    {
+      key: 'schedule',
+      label: 'Cita',
+      value: inAgenda && progress?.time ? `${shortDate(progress.date)} · ${progress.time}` : null,
+      done: inAgenda && Boolean(progress?.reviewing || progress?.done),
+      onClick: inAgenda && !progress?.done ? () => jump('schedule') : undefined,
+    },
+    { key: 'confirm', label: 'Confirmar', value: progress?.done ? 'Listo' : progress?.reviewing ? 'Revisa y confirma' : null, done: Boolean(progress?.done) },
+  ];
 
   useEffect(() => {
     const loadBusinessDetail = async () => {
@@ -113,6 +371,8 @@ export default function BusinessDetail({
           setSchedules(sch);
           const fromUrl = activeBranches.find((b) => b.slug === branchSlug);
           setSelectedBranchId((fromUrl || activeBranches.find((b) => b.is_main) || activeBranches[0])?.id || '');
+          // Con varias sucursales se empieza eligiendo la sucursal (salvo que venga en la URL)
+          setActiveStep(activeBranches.length > 1 && !fromUrl ? 'branch' : 'service');
         }
       } catch (err) {
         console.error('Error al cargar detalles de empresa:', err);
@@ -162,349 +422,291 @@ export default function BusinessDetail({
     );
   }
 
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-in fade-in duration-200" id="business-detail">
-
-      {/* Botón Volver */}
-      <button
-        onClick={onBack}
-        className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider bg-[#1c2128] border border-[#2d333b] hover:border-[#c5a059] text-[#e2e8f0]/80 hover:text-[#c5a059] px-4 py-2.5 rounded-xl transition-all shadow-md cursor-pointer w-fit"
-        id="detail-back-btn"
+  const chipClass =
+    'inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#16191f] hover:bg-[#2d333b] border border-[#2d333b] hover:border-[#c5a059]/40 text-[#e2e8f0] hover:text-[#c5a059] font-medium text-xs rounded-xl transition-all';
+  const contactChips = (
+    <div className="flex flex-wrap gap-2">
+      <a
+        href={contactMaps || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(contactAddress)}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={chipClass}
+        title="Ver ubicación en Google Maps"
       >
-        <ArrowLeft className="w-4 h-4 text-[#c5a059]" />
-        <span>Volver al Catálogo</span>
-      </button>
+        <MapPin className="w-3.5 h-3.5 text-[#c5a059] shrink-0" />
+        <span>{multiBranch && selectedBranch ? `${selectedBranch.name}: ` : ''}{contactAddress}</span>
+      </a>
+      {!multiBranch && mapPoints.length > 0 && (
+        <button type="button" onClick={() => setShowLocation((v) => !v)} aria-expanded={showLocation} className={chipClass}>
+          <Navigation className="w-3.5 h-3.5 text-[#c5a059]" />
+          {showLocation ? 'Ocultar mapa' : 'Ver en el mapa'}
+        </button>
+      )}
+      {contactPhone && (
+        <a href={getWhatsAppUrl(contactPhone)} target="_blank" rel="noopener noreferrer" className={chipClass} title="Contactar por WhatsApp">
+          <Phone className="w-3.5 h-3.5 text-[#c5a059]" />
+          <span>WhatsApp {contactPhone}</span>
+        </a>
+      )}
+    </div>
+  );
+  const certButton = (
+    <button
+      type="button"
+      onClick={() => setShowCertModal(true)}
+      className="bg-[#c5a059]/10 text-[#c5a059] hover:bg-[#c5a059] hover:text-[#0f1115] border border-[#c5a059]/30 font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded-lg flex items-center gap-1.5 transition-all w-fit"
+      id="view-diplomas-btn"
+    >
+      <Award className="w-4 h-4" />
+      <span>Certificados y diplomas</span>
+    </button>
+  );
 
-      {/* TODAS LAS FOTOS EN LA PARTE SUPERIOR (CARRUSEL UNO POR UNO) */}
-      {(() => {
-        if (allPhotos.length === 0) {
-          return (
-            <div className="space-y-3" id="top-gallery-carousel">
-              <div className="flex items-center gap-1.5">
-                <ImageIcon className="w-4 h-4 text-[#c5a059]" />
-                <span className="text-[10px] font-bold text-[#c5a059] uppercase tracking-wider block">Galería del Establecimiento</span>
-              </div>
-              <div className="relative aspect-video sm:aspect-[21/9] w-full rounded-2xl overflow-hidden border border-[#2d333b] bg-gradient-to-br from-[#1c2128] to-[#0f1115] flex flex-col items-center justify-center text-[#e2e8f0]/30 shadow-lg">
-                <ImageIcon className="w-10 h-10 text-[#c5a059]/40 mb-2" />
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#c5a059]/60">Sin fotos cargadas</span>
-              </div>
-            </div>
-          );
-        }
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5 animate-in fade-in duration-200" id="business-detail">
 
-        const safeIndex = currentPhotoIndex % allPhotos.length;
-
-        const handlePrevPhoto = () => {
-          setCurrentPhotoIndex((prev) => (prev === 0 ? allPhotos.length - 1 : prev - 1));
-        };
-
-        const handleNextPhoto = () => {
-          setCurrentPhotoIndex((prev) => (prev === allPhotos.length - 1 ? 0 : prev + 1));
-        };
-
-        const handleOpenCatalog = (indexToOpen = safeIndex) => {
-          setGalleryModalIndex(indexToOpen);
-          setShowGalleryModal(true);
-        };
-
-        return (
-          <div className="space-y-3" id="top-gallery-carousel">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {/* Título de Galería del Establecimiento ahora clickeable con indicador */}
-              <button
-                type="button"
-                onClick={() => handleOpenCatalog(safeIndex)}
-                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1c2128] hover:bg-[#2d333b] border border-[#2d333b] hover:border-[#c5a059]/60 text-[#c5a059] transition-all cursor-pointer group shadow-sm text-left"
-                title="Hacer clic para abrir el catálogo y ver fotos del establecimiento"
-                id="open-gallery-title-btn"
+      {/* ------------------------------------------------ CABECERA: galería arriba + información debajo */}
+      {showFullHero ? (
+        <section className="bg-[#1c2128] border border-[#2d333b] rounded-2xl overflow-hidden shadow-xl" aria-label={business.name}>
+          {allPhotos.length > 0 && (() => {
+            const safeIndex = currentPhotoIndex % allPhotos.length;
+            const openGallery = (mode: 'carousel' | 'grid' = 'carousel') => {
+              setGalleryViewMode(mode);
+              setGalleryModalIndex(safeIndex);
+              setShowGalleryModal(true);
+            };
+            const step = (d: number) => setCurrentPhotoIndex((p) => (p + d + allPhotos.length) % allPhotos.length);
+            return (
+              <div
+                className="relative aspect-[16/9] sm:aspect-[21/8] lg:aspect-auto lg:h-[340px] w-full bg-[#0f1115] group cursor-pointer"
+                onClick={() => openGallery()}
+                id="top-gallery-carousel"
               >
-                <div className="w-6 h-6 rounded-lg bg-[#c5a059]/15 flex items-center justify-center text-[#c5a059] group-hover:scale-110 transition-transform">
+                <img src={allPhotos[safeIndex]} alt={`${business.name}, foto ${safeIndex + 1} de ${allPhotos.length}`} className="w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#1c2128] via-transparent to-black/30 pointer-events-none" />
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); openGallery('grid'); }}
+                  className="absolute top-3 right-3 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/65 hover:bg-[#c5a059] text-white hover:text-[#0f1115] backdrop-blur-md border border-white/10 text-xs font-bold transition-all"
+                >
                   <ImageIcon className="w-3.5 h-3.5" />
-                </div>
-                <span className="text-xs sm:text-sm font-bold uppercase tracking-wider block">
-                  Galería del Establecimiento
-                </span>
-                <span className="text-[10px] font-bold bg-[#c5a059]/20 text-[#c5a059] group-hover:bg-[#c5a059] group-hover:text-[#0f1115] px-2.5 py-0.5 rounded-full flex items-center gap-1 transition-all ml-1">
-                  <Maximize2 className="w-3 h-3" />
-                  Abrir Catálogo
-                </span>
-              </button>
-
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono text-[#c5a059] font-bold bg-[#1c2128] px-3 py-1.5 rounded-xl border border-[#2d333b]">
-                  {safeIndex + 1} de {allPhotos.length} fotos
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGalleryViewMode('grid');
-                    handleOpenCatalog(safeIndex);
-                  }}
-                  className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-[#e2e8f0]/80 hover:text-[#c5a059] bg-[#1c2128] hover:bg-[#2d333b] border border-[#2d333b] hover:border-[#c5a059]/40 px-3 py-1.5 rounded-xl transition-all cursor-pointer"
-                  title="Ver todas las fotos en mosaico"
-                >
-                  <Grid className="w-3.5 h-3.5 text-[#c5a059]" />
-                  <span>Ver Mosaico</span>
+                  Galería · {allPhotos.length} {allPhotos.length === 1 ? 'foto' : 'fotos'}
                 </button>
+                {allPhotos.length > 1 && (
+                  <>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); step(-1); }} aria-label="Foto anterior" className="absolute left-3 top-1/2 -translate-y-1/2 bg-[#0f1115]/80 hover:bg-[#c5a059] text-[#e2e8f0] hover:text-[#0f1115] p-2 rounded-full border border-[#2d333b] transition-all">
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); step(1); }} aria-label="Foto siguiente" className="absolute right-3 top-1/2 -translate-y-1/2 bg-[#0f1115]/80 hover:bg-[#c5a059] text-[#e2e8f0] hover:text-[#0f1115] p-2 rounded-full border border-[#2d333b] transition-all">
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5" onClick={(e) => e.stopPropagation()}>
+                      {allPhotos.map((_, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setCurrentPhotoIndex(i)}
+                          aria-label={`Ir a foto ${i + 1}`}
+                          className={`h-1.5 rounded-full transition-all ${i === safeIndex ? 'bg-[#c5a059] w-4' : 'bg-white/50 w-1.5'}`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
-            </div>
+            );
+          })()}
 
-            {/* Contenedor Principal del Carrusel (Click abre el catálogo) */}
-            <div
-              onClick={() => handleOpenCatalog(safeIndex)}
-              className="relative aspect-video sm:aspect-[21/9] w-full rounded-2xl overflow-hidden border border-[#2d333b] bg-[#0f1115] shadow-lg group cursor-pointer"
-              title="Haz clic para abrir el catálogo y ver fotos en alta definición"
-            >
-              <img
-                src={allPhotos[safeIndex]}
-                alt={`${business.name} foto ${safeIndex}`}
-                className="w-full h-full object-cover transition-all duration-500 ease-in-out group-hover:scale-[1.01]"
-              />
-
-              {/* Degradado inferior */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
-
-              {/* Botón flotante para abrir catálogo */}
-              <div className="absolute top-4 right-4 z-10">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleOpenCatalog(safeIndex);
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/65 hover:bg-[#c5a059] text-white hover:text-[#0f1115] backdrop-blur-md border border-white/10 hover:border-[#c5a059] text-xs font-bold shadow-lg transition-all cursor-pointer"
-                >
-                  <Maximize2 className="w-3.5 h-3.5" />
-                  <span>Ver Catálogo</span>
-                </button>
-              </div>
-
-              {/* Controles de Navegación */}
-              {allPhotos.length > 1 && (
-                <>
-                  {/* Flecha Izquierda */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handlePrevPhoto();
-                    }}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 bg-[#0f1115]/80 hover:bg-[#c5a059] text-[#e2e8f0] hover:text-[#0f1115] p-2.5 rounded-full border border-[#2d333b] transition-all cursor-pointer opacity-85 hover:opacity-100 shadow-lg z-10"
-                    aria-label="Foto anterior"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-
-                  {/* Flecha Derecha */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleNextPhoto();
-                    }}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 bg-[#0f1115]/80 hover:bg-[#c5a059] text-[#e2e8f0] hover:text-[#0f1115] p-2.5 rounded-full border border-[#2d333b] transition-all cursor-pointer opacity-85 hover:opacity-100 shadow-lg z-10"
-                    aria-label="Foto siguiente"
-                  >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
-                </>
-              )}
-
-              {/* Etiqueta de la Foto y ayuda de click */}
-              <div className="absolute bottom-4 left-6 flex items-center gap-2">
-                <span className="text-[10px] font-bold text-[#e2e8f0] bg-[#0f1115]/85 border border-[#2d333b] px-3 py-1 rounded-full uppercase tracking-wider shadow-sm backdrop-blur-sm">
-                  {safeIndex === 0 ? 'Foto de Portada' : `Instalación ${safeIndex}`}
-                </span>
-                <span className="hidden sm:inline-flex text-[10px] text-[#c5a059] bg-[#0f1115]/85 border border-[#c5a059]/30 px-2.5 py-1 rounded-full items-center gap-1 backdrop-blur-sm">
-                  <ZoomIn className="w-3 h-3" />
-                  Clic para abrir catálogo
-                </span>
-              </div>
-
-              {/* Indicadores en forma de puntos (Bullets) */}
-              {allPhotos.length > 1 && (
-                <div
-                  className="absolute bottom-4 right-6 flex gap-1.5 bg-[#0f1115]/70 px-3 py-1.5 rounded-full border border-white/5 backdrop-blur-sm z-10"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {allPhotos.map((_, dotIdx) => (
-                    <button
-                      key={dotIdx}
-                      type="button"
-                      onClick={() => setCurrentPhotoIndex(dotIdx)}
-                      className={`h-2 rounded-full transition-all cursor-pointer ${
-                        dotIdx === safeIndex ? 'bg-[#c5a059] w-4' : 'bg-[#e2e8f0]/40 hover:bg-[#e2e8f0]/70 w-2'
-                      }`}
-                      aria-label={`Ir a foto ${dotIdx + 1}`}
-                    />
-                  ))}
+          <div className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-start gap-4 min-w-0">
+              {/* En el teléfono el logo se omite: a ese tamaño se ve mal */}
+              {business.logo_url ? (
+                <img src={business.logo_url} alt="" className="hidden sm:block w-16 h-16 rounded-xl object-cover border-2 border-[#2d333b] bg-[#16191f] shrink-0" referrerPolicy="no-referrer" />
+              ) : (
+                <div className="hidden sm:flex w-16 h-16 rounded-xl border-2 border-[#2d333b] bg-[#16191f] shrink-0 items-center justify-center text-2xl font-bold uppercase text-[#c5a059]">
+                  {business.name.charAt(0)}
                 </div>
               )}
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* Cabecera del Negocio (Título, Logo, Contacto y Diplomas) */}
-      <div className="relative rounded-2xl overflow-hidden border border-[#2d333b] shadow-xl bg-[#1c2128] p-6 sm:p-8">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            {business.logo_url ? (
-              <img
-                src={business.logo_url}
-                alt={`${business.name} logo`}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border-2 border-[#2d333b] bg-[#16191f] shadow-2xl shrink-0"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl border-2 border-[#2d333b] bg-gradient-to-br from-[#16191f] to-[#0f1115] shadow-2xl shrink-0 flex items-center justify-center text-3xl font-bold uppercase text-[#c5a059] select-none">
-                {business.name.charAt(0)}
-              </div>
-            )}
-            <div className="space-y-1.5">
-              <span className="bg-[#c5a059] text-[#0f1115] text-[9px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                {business.category}
-              </span>
-              <h1 className="font-display italic font-bold text-2xl sm:text-3xl tracking-tight leading-tight text-[#c5a059]">{business.name}</h1>
-              <p className="text-xs text-[#e2e8f0]/60 max-w-2xl">{business.description}</p>
-
-              <div className="flex flex-wrap gap-2.5 pt-2">
-                <a
-                  href={contactMaps || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(contactAddress)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#16191f] hover:bg-[#2d333b] border border-[#2d333b] hover:border-[#c5a059]/40 text-[#e2e8f0] hover:text-[#c5a059] font-medium text-xs rounded-xl transition-all shadow-sm cursor-pointer select-none group/map-btn"
-                  title="Ver ubicación en Google Maps"
-                >
-                  <MapPin className="w-3.5 h-3.5 text-[#c5a059] group-hover/map-btn:scale-110 transition-transform" />
-                  <span>📍 {multiBranch && selectedBranch ? `${selectedBranch.name}: ` : 'Dirección: '}{contactAddress}</span>
-                </a>
-                <a
-                  href={getWhatsAppUrl(contactPhone)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#16191f] hover:bg-[#2d333b] border border-[#2d333b] hover:border-[#c5a059]/40 text-[#e2e8f0] hover:text-[#c5a059] font-medium text-xs rounded-xl transition-all shadow-sm cursor-pointer select-none group/phone-btn"
-                  title="Contactar por WhatsApp"
-                >
-                  <Phone className="w-3.5 h-3.5 text-[#c5a059] group-hover/phone-btn:scale-110 transition-transform" />
-                  <span>📞 Tel: {contactPhone}</span>
-                </a>
+              <div className="min-w-0 space-y-1.5">
+                <span className="inline-block bg-[#c5a059] text-[#0f1115] text-[9px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">{business.category}</span>
+                <h1 className="font-display italic font-bold text-2xl sm:text-3xl leading-tight text-[#c5a059]">{business.name}</h1>
+                <div className={`${showInfo ? 'block' : 'hidden sm:block'} space-y-2.5`}>
+                  <p className="text-xs text-[#e2e8f0]/60 max-w-2xl">{business.description}</p>
+                  {contactChips}
+                </div>
               </div>
             </div>
-          </div>
-
-          {/* Botones de diplomas */}
-          <div className="shrink-0">
+            <div className={`${showInfo ? 'flex' : 'hidden sm:flex'} shrink-0`}>{certButton}</div>
             <button
-              onClick={() => setShowCertModal(true)}
-              className="bg-[#c5a059]/10 text-[#c5a059] hover:bg-[#c5a059] hover:text-[#0f1115] border border-[#c5a059]/30 font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded-lg flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
-              id="view-diplomas-btn"
+              type="button"
+              onClick={() => setShowInfo((v) => !v)}
+              aria-expanded={showInfo}
+              className="sm:hidden self-start inline-flex items-center gap-1.5 text-xs font-semibold text-[#c5a059]"
             >
-              <Award className="w-4 h-4" />
-              <span>Certificados y Diplomas</span>
+              <Info className="w-3.5 h-3.5" />
+              {showInfo ? 'Ocultar información' : 'Ver información del local'}
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* Selector de sucursal (solo si el negocio tiene varias) */}
-      {multiBranch && (
-        <div className="space-y-3" id="branch-selector">
-          <h3 className="font-display italic font-bold text-lg text-[#c5a059]">Elige la sucursal</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {branches.map((br) => {
-              const active = br.id === selectedBranchId;
-              return (
-                <button
-                  key={br.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedBranchId(br.id);
-                    setSelectedService(null);
-                    onBranchChange?.(br.slug);
-                  }}
-                  aria-pressed={active}
-                  className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
-                    active
-                      ? 'bg-[#c5a059]/10 border-[#c5a059] ring-2 ring-[#c5a059]/20'
-                      : 'bg-[#1c2128] border-[#2d333b] hover:border-[#c5a059]/40'
-                  }`}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className={`font-bold text-sm ${active ? 'text-[#c5a059]' : 'text-[#e2e8f0]'}`}>{br.name}</span>
-                    {active && <Check className="w-4 h-4 text-[#c5a059]" />}
-                  </span>
-                  <span className="mt-1 flex items-start gap-1.5 text-xs text-[#e2e8f0]/60">
-                    <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#c5a059]/70" />
-                    {br.address}
-                  </span>
-                </button>
-              );
-            })}
+        </section>
+      ) : (
+        /* Al avanzar en la reserva, la cabecera se reduce a una línea */
+        <section className="bg-[#1c2128] border border-[#2d333b] rounded-2xl px-4 py-3 shadow-lg" aria-label={business.name}>
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <span className="block text-[9px] font-bold uppercase tracking-wider text-[#e2e8f0]/40 truncate">{business.category}</span>
+              <h1 className="font-display italic font-bold text-lg leading-tight text-[#c5a059] truncate">{business.name}</h1>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowInfo((v) => !v)}
+              aria-expanded={showInfo}
+              className="shrink-0 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider bg-white/5 border border-[#2d333b] hover:border-[#c5a059]/50 text-[#e2e8f0] px-3 py-2 rounded-lg"
+            >
+              <Info className="w-3.5 h-3.5 text-[#c5a059]" /> {showInfo ? 'Ocultar' : 'Info'}
+            </button>
           </div>
-        </div>
+          {showInfo && (
+            <div className="mt-3 pt-3 border-t border-[#2d333b] space-y-3 animate-in fade-in duration-200">
+              <p className="text-xs text-[#e2e8f0]/60">{business.description}</p>
+              {contactChips}
+              {certButton}
+            </div>
+          )}
+        </section>
       )}
 
-      {/* Selección de Servicios (Renderizado en Tarjetas Modernas con Imagen) */}
-      <div className="space-y-4">
-        <div className="border-b border-[#2d333b] pb-2 flex justify-between items-center">
-          <div>
-            <h3 className="font-display italic font-bold text-lg text-[#c5a059]">Paso 1: Selecciona un Servicio</h3>
-          </div>
-          {selectedService && (
-            <button
-              onClick={() => setSelectedService(null)}
-              className="text-xs font-bold text-[#c5a059] hover:bg-[#c5a059]/20 hover:text-[#e2e8f0] bg-[#c5a059]/10 border border-[#c5a059]/30 px-3 py-1.5 rounded-lg flex items-center gap-1 cursor-pointer transition-colors"
-              id="change-service-btn"
-            >
-              Cambiar Servicio
-            </button>
-          )}
-        </div>
+      {/* ------------------------------------------------ PASO: SUCURSAL / UBICACIÓN */}
+      {/* Barra de pasos (fija bajo la cabecera) */}
+      <div ref={stepsTopRef} className="!mt-4" />
+      <Stepper steps={steps} top={headerHeight} onBack={goBack} backLabel={showFullHero ? 'Volver al catálogo' : 'Paso anterior'} />
 
-        {selectedService ? (
-          /* PASO 1 MINIMIZADO */
-          <div className="bg-[#0f1115] border border-[#c5a059]/60 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-lg animate-in fade-in duration-250">
-            <div className="flex items-start sm:items-center gap-4">
-              {selectedService.image_url ? (
-                <img
-                  src={selectedService.image_url}
-                  alt={selectedService.name}
-                  className="w-14 h-14 rounded-lg object-cover border border-[#2d333b] shrink-0"
-                />
-              ) : (
-                <div className="w-14 h-14 rounded-lg border border-[#2d333b] bg-gradient-to-br from-[#16191f] to-[#0f1115] shrink-0 flex items-center justify-center text-[#c5a059] select-none">
-                  <ImageIcon className="w-6 h-6" />
+      {((multiBranch && activeStep === 'branch') || (!multiBranch && showLocation && mapPoints.length > 0)) && (
+        <section ref={branchStepRef} className="bg-[#1c2128] border border-[#2d333b] rounded-2xl p-5 sm:p-6 space-y-4 animate-in fade-in duration-200" id="branch-selector" aria-label="Sucursal">
+          <h3 className="font-display italic font-bold text-lg text-[#c5a059]">{multiBranch ? 'Elige la sucursal' : 'Ubicación'}</h3>
+
+          {(
+            <div className={`grid gap-4 ${multiBranch ? 'lg:grid-cols-5' : ''}`}>
+              {multiBranch && (
+                <div className="lg:col-span-2 space-y-2 lg:max-h-[340px] lg:overflow-y-auto lg:pr-1" role="radiogroup" aria-label="Sucursales">
+                  {sortedBranches.map((br) => {
+                    const active = br.id === selectedBranchId;
+                    const km = distances[br.id];
+                    return (
+                      <button
+                        key={br.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => chooseBranch(br)}
+                        className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                          active ? 'bg-[#c5a059]/10 border-[#c5a059] ring-2 ring-[#c5a059]/20' : 'bg-[#0f1115] border-[#2d333b] hover:border-[#c5a059]/40'
+                        }`}
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className={`font-bold text-sm ${active ? 'text-[#c5a059]' : 'text-[#e2e8f0]'}`}>{br.name}</span>
+                          <span className="flex items-center gap-1.5 shrink-0">
+                            {br.id === nearestId && (
+                              <span className="text-[9px] font-bold uppercase tracking-wide bg-sky-400/15 text-sky-300 border border-sky-400/30 px-2 py-0.5 rounded-full">Más cercana</span>
+                            )}
+                            {km !== undefined && <span className="text-[10px] font-mono text-[#e2e8f0]/60">{formatDistance(km)}</span>}
+                            {active && <Check className="w-4 h-4 text-[#c5a059]" />}
+                          </span>
+                        </span>
+                        <span className="mt-1 flex items-start gap-1.5 text-xs text-[#e2e8f0]/60">
+                          <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#c5a059]/70" />
+                          {br.address}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
-              <div className="space-y-0.5">
-                <h4 className="font-display italic font-bold text-base text-[#e2e8f0]">{selectedService.name}</h4>
-                <p className="text-xs text-[#e2e8f0]/60 line-clamp-1 max-w-xl">{selectedService.description}</p>
-              </div>
-            </div>
 
-            <div className="flex items-center gap-4 self-end sm:self-auto border-t sm:border-t-0 pt-2 sm:pt-0 w-full sm:w-auto justify-between sm:justify-start">
-              <div className="text-left sm:text-right">
-                <span className="block text-[8px] text-[#e2e8f0]/40 font-mono uppercase">Precio / Duración</span>
-                <div className="flex items-center gap-1.5 font-mono">
-                  <span className="font-bold text-sm text-[#c5a059]">${selectedService.price}</span>
-                  <span className="text-xs text-[#e2e8f0]/50">• {selectedService.duration_minutes} min</span>
+              <div className={`space-y-2 ${multiBranch ? 'lg:col-span-3' : ''}`}>
+                {mapPoints.length > 0 ? (
+                  <Suspense fallback={<div className="h-64 sm:h-[300px] rounded-xl border border-[#2d333b] bg-[#0f1115] animate-pulse" />}>
+                    <BranchMap
+                      points={mapPoints}
+                      selectedId={selectedBranchId}
+                      onSelect={(id) => { const br = branches.find((b) => b.id === id); if (br) chooseBranch(br); }}
+                      userLocation={userLocation}
+                      className="h-64 sm:h-[300px]"
+                    />
+                  </Suspense>
+                ) : (
+                  <div className="h-40 rounded-xl border border-dashed border-[#2d333b] bg-[#0f1115] flex items-center justify-center text-center text-xs text-[#e2e8f0]/50 p-4">
+                    Este negocio aún no ubicó sus sucursales en el mapa.
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {mapPoints.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={locateUser}
+                      disabled={locating}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#0f1115] border border-[#2d333b] hover:border-sky-400/50 text-[#e2e8f0] px-3 py-2 rounded-lg transition-colors disabled:opacity-60"
+                    >
+                      {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-300" /> : <LocateFixed className="w-3.5 h-3.5 text-sky-300" />}
+                      {userLocation ? 'Actualizar mi ubicación' : multiBranch ? 'Ver cuál me queda más cerca' : 'Ver qué tan lejos estoy'}
+                    </button>
+                  )}
+                  {multiBranch && nearestId && nearestId !== selectedBranchId && (
+                    <button
+                      type="button"
+                      onClick={() => { const br = branches.find((b) => b.id === nearestId); if (br) chooseBranch(br); }}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold bg-sky-400/15 border border-sky-400/40 text-sky-200 px-3 py-2 rounded-lg"
+                    >
+                      Elegir la más cercana
+                    </button>
+                  )}
+                  {selectedBranch && (
+                    <a
+                      href={directionsUrl(branchPoint(selectedBranch), selectedBranch.address)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#c5a059] hover:underline px-1 py-2"
+                    >
+                      <Navigation className="w-3.5 h-3.5" /> Cómo llegar{multiBranch ? ` a ${selectedBranch.name}` : ''}
+                    </a>
+                  )}
                 </div>
+                {!multiBranch && selectedBranch && distances[selectedBranch.id] !== undefined && (
+                  <p className="text-xs text-[#e2e8f0]/70">Estás a <strong className="text-[#e2e8f0]">{formatDistance(distances[selectedBranch.id])}</strong> del local.</p>
+                )}
+                {locationError && <p className="text-xs text-amber-300" role="status">{locationError}</p>}
+                {mapPoints.length > 0 && !userLocation && !locationError && (
+                  <p className="text-[10px] text-[#e2e8f0]/40">Tu ubicación solo se usa en este dispositivo para calcular distancias; no se guarda.</p>
+                )}
               </div>
-              <button
-                onClick={() => setSelectedService(null)}
-                className="text-[10px] font-bold uppercase tracking-wider bg-white/5 border border-[#2d333b] text-[#e2e8f0] px-3 py-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                Cambiar
-              </button>
             </div>
-          </div>
-        ) : (
-          /* PASO 1 EXPANDIDO (GRILLA COMPLETA) */
+          )}
+
+          {multiBranch && (
+            <button
+              type="button"
+              onClick={() => goToStep('service')}
+              className="w-full sm:w-auto bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115] font-bold text-xs uppercase tracking-wider px-5 py-2.5 rounded-lg"
+            >
+              Continuar con {selectedBranch?.name}
+            </button>
+          )}
+        </section>
+      )}
+
+      {/* ------------------------------------------------ PASO: SERVICIO */}
+      {activeStep === 'service' && (
+      <section ref={serviceStepRef} className="bg-[#1c2128] border border-[#2d333b] rounded-2xl p-5 sm:p-6 space-y-4 animate-in fade-in duration-200" aria-label="Servicio">
+        <h3 className="font-display italic font-bold text-lg text-[#c5a059]">
+          Elige un servicio{multiBranch && selectedBranch ? <span className="not-italic font-sans font-normal text-xs text-[#e2e8f0]/50"> · {selectedBranch.name}</span> : null}
+        </h3>
+
+        {(
           services.length === 0 ? (
             <div className="text-center py-12 text-[#e2e8f0]/40 bg-[#1c2128] border border-dashed border-[#2d333b] rounded-2xl">
               <Briefcase className="w-10 h-10 mx-auto mb-2 text-[#2d333b]" />
-              <span className="text-xs font-semibold">Este negocio aún no tiene servicios publicados.</span>
+              <span className="text-xs font-semibold">
+                {multiBranch ? 'Esta sucursal aún no tiene servicios publicados. Prueba con otra sucursal.' : 'Este negocio aún no tiene servicios publicados.'}
+              </span>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="detail-services-list">
@@ -513,8 +715,12 @@ export default function BusinessDetail({
                 return (
                   <div
                     key={srv.id}
-                    onClick={() => setSelectedService(srv)}
-                    className={`bg-[#1c2128] border rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl hover:scale-[1.02] cursor-pointer transition-all duration-200 flex flex-col justify-between ${
+                    onClick={() => chooseService(srv)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chooseService(srv); } }}
+                    aria-label={`Elegir ${srv.name}, ${money(srv.price)}, ${srv.duration_minutes} minutos`}
+                    className={`bg-[#1c2128] border rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c5a059] cursor-pointer transition-all duration-200 flex flex-col justify-between ${
                       isSelected
                         ? 'border-[#c5a059] ring-2 ring-[#c5a059]/20 bg-[#16191f]'
                         : 'border-[#2d333b]'
@@ -587,7 +793,7 @@ export default function BusinessDetail({
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="font-mono font-bold text-sm text-[#c5a059]">
-                          ${srv.price}
+                          {money(srv.price)}
                         </span>
                         <button
                           type="button"
@@ -607,66 +813,32 @@ export default function BusinessDetail({
             </div>
           )
         )}
-      </div>
+      </section>
+      )}
 
-      {/* PASO FINAL: CALENDARIO DE RESERVA - SE MUESTRA MUCHO MÁS GRANDE Y DEBAJO */}
-      <div className="pt-4 border-t border-[#2d333b]">
-        {selectedService ? (
-          <div className="bg-[#1c2128] border border-[#c5a059]/30 rounded-2xl p-6 md:p-8 shadow-2xl animate-in slide-in-from-bottom duration-300 space-y-6" id="booking-wizard-step">
-            <div className="border-b border-[#2d333b] pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <div>
-                <h3 className="font-display italic font-bold text-xl text-[#c5a059] flex items-center gap-2">
-                  <CalendarIcon className="w-5 h-5 text-[#c5a059]" />
-                  <span>Reserva tu cita para: {selectedService.name}</span>
-                </h3>
-                <p className="text-xs text-[#e2e8f0]/60 mt-1">
-                  Elige un profesional de la empresa, selecciona tu día de preferencia en el calendario y escoge una hora disponible.
-                </p>
-              </div>
+      {/* ------------------------------------------------ PASO: AGENDA */}
+      {inAgenda && selectedService && (
+        <section ref={bookingStepRef} className="space-y-3 animate-in fade-in duration-300" id="booking-wizard-step" aria-label="Agenda">
+          <BookingCalendar
+            onProgress={setProgress}
+            jumpTo={jumpTo}
+            business={business}
+            branch={selectedBranch}
+            schedules={schedules}
+            service={selectedService}
+            currentUser={currentUser}
+            onRequireAuth={onRequireAuth}
+            onSuccess={onSuccessBooking}
+          />
+        </section>
+      )}
 
-              <div className="bg-[#0f1115] border border-[#2d333b] px-4 py-2.5 rounded-xl flex items-center gap-4">
-                <div className="text-right">
-                  <span className="text-[10px] text-[#e2e8f0]/40 uppercase block">Total a pagar</span>
-                  <span className="text-sm font-mono font-bold text-[#c5a059]">${selectedService.price}</span>
-                </div>
-                <div className="h-6 w-px bg-[#2d333b]" />
-                <div>
-                  <span className="text-[10px] text-[#e2e8f0]/40 uppercase block">Duración</span>
-                  <span className="text-xs font-semibold text-[#e2e8f0]">{selectedService.duration_minutes} minutos</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Calendario de Reserva expandido al 100% de ancho */}
-            <div className="w-full">
-              <BookingCalendar
-                business={business}
-                branch={selectedBranch}
-                schedules={schedules}
-                service={selectedService}
-                currentUser={currentUser}
-                onRequireAuth={onRequireAuth}
-                onSuccess={onSuccessBooking}
-              />
-            </div>
-          </div>
-        ) : (
-          <div className="bg-[#1c2128] border border-dashed border-[#2d333b] rounded-2xl p-8 text-center flex flex-col justify-center items-center h-48">
-            <div className="bg-[#0f1115] text-[#c5a059]/55 p-3 rounded-full border border-[#2d333b] shadow-sm mb-3">
-              <CalendarIcon className="w-6 h-6" />
-            </div>
-            <h4 className="font-display italic font-bold text-sm text-[#c5a059]/80">Paso 2: Reserva de Agenda</h4>
-            <p className="text-xs text-[#e2e8f0]/50 mt-1 max-w-sm leading-relaxed">
-              Selecciona primero uno de los servicios en las tarjetas superiores para habilitar el calendario de reservas en tamaño expandido.
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Sección Inferior: Reseñas Verificadas */}
-      <div className="border-t border-[#2d333b] pt-8">
-        <ReviewList businessId={business.id} />
-      </div>
+      {/* Reseñas: se ocultan mientras se reserva para no alargar la página */}
+      {!inAgenda && (
+        <div className="border-t border-[#2d333b] pt-8">
+          <ReviewList businessId={business.id} />
+        </div>
+      )}
 
       {/* VENTANA EMERGENTE DE CERTIFICADOS PROFESIONALES (MODAL) */}
       {showCertModal && (

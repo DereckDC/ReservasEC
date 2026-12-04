@@ -178,7 +178,7 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
             </p>
             {Number(cancelTarget.amount_paid || 0) > 0 ? (
               <p className="text-amber-300 font-semibold">
-                Ya pagaste {money(cancelTarget.amount_paid)}. {NO_REFUND_NOTICE}
+                Ya pagaste {money(cancelTarget.amount_paid)}. {NO_REFUND_NOTICE} Si estás dentro del plazo, pide el reembolso al negocio después de cancelar.
               </p>
             ) : cancelTarget.status === 'awaiting_payment' ? (
               <p>Aún no has pagado: el horario se liberará para otros clientes.</p>
