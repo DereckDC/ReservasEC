@@ -11,6 +11,7 @@ import ReviewList from './ReviewList';
 import { money } from '../lib/format';
 import { branchPoint, directionsUrl, distanceKm, formatDistance, LatLng } from '../lib/geo';
 import type { MapPoint } from './BranchMap';
+import Pagination, { usePageSize, usePagination } from './Pagination';
 
 // Leaflet pesa ~40 KB: se carga solo al abrir la página de un negocio
 const BranchMap = lazy(() => import('./BranchMap'));
@@ -172,6 +173,9 @@ export default function BusinessDetail({
       .filter(Boolean) as Service[];
   }, [allServices, branchServices, selectedBranch, professionals, schedules]);
 
+  const servicePageSize = usePageSize();
+  const servicePages = usePagination<Service>(services, servicePageSize, selectedBranch?.id);
+
   const contactAddress = selectedBranch?.address || business?.address || '';
   const contactPhone = selectedBranch?.phone || business?.phone || '';
   const contactMaps = selectedBranch?.google_maps_url || business?.google_maps_url;
@@ -195,7 +199,6 @@ export default function BusinessDetail({
   const [galleryViewMode, setGalleryViewMode] = useState<'carousel' | 'grid'>('carousel');
   const [loading, setLoading] = useState<boolean>(true);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number>(0);
-  const [activeServiceImages, setActiveServiceImages] = useState<Record<string, string>>({});
   const [userLocation, setUserLocation] = useState<LatLng | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
@@ -709,8 +712,9 @@ export default function BusinessDetail({
               </span>
             </div>
           ) : (
+            <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="detail-services-list">
-              {services.map((srv) => {
+              {servicePages.pageItems.map((srv) => {
                 const isSelected = selectedService?.id === srv.id;
                 return (
                   <div
@@ -720,7 +724,7 @@ export default function BusinessDetail({
                     tabIndex={0}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chooseService(srv); } }}
                     aria-label={`Elegir ${srv.name}, ${money(srv.price)}, ${srv.duration_minutes} minutos`}
-                    className={`bg-[#1c2128] border rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c5a059] cursor-pointer transition-all duration-200 flex flex-col justify-between ${
+                    className={`bg-[#1c2128] border rounded-2xl overflow-hidden shadow-lg hover:border-[#c5a059]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c5a059] cursor-pointer transition-all duration-200 flex flex-col justify-between ${
                       isSelected
                         ? 'border-[#c5a059] ring-2 ring-[#c5a059]/20 bg-[#16191f]'
                         : 'border-[#2d333b]'
@@ -728,10 +732,11 @@ export default function BusinessDetail({
                   >
                     <div>
                        {/* Imagen del Servicio */}
-                      <div className="h-40 w-full relative bg-[#0f1115] group/img flex items-center justify-center">
-                        {(activeServiceImages[srv.id] || srv.image_url) ? (
+                      <div className="h-40 w-full relative bg-[#0f1115] flex items-center justify-center">
+                        {srv.image_url ? (
                           <img
-                            src={activeServiceImages[srv.id] || srv.image_url}
+                            src={srv.image_url}
+                            loading="lazy"
                             alt={srv.name}
                             className="w-full h-full object-cover opacity-80"
                           />
@@ -747,31 +752,6 @@ export default function BusinessDetail({
                           </div>
                         )}
 
-                        {/* Thumbnails if multiple images exist */}
-                        {srv.image_urls && srv.image_urls.length > 0 && (
-                          <div className="absolute bottom-2 left-2 right-2 flex gap-1 justify-center opacity-0 group-hover/img:opacity-100 transition-opacity duration-200 bg-black/50 backdrop-blur-xs p-1 rounded-lg">
-                            {[srv.image_url || "", ...srv.image_urls].filter(Boolean).map((url, idx) => {
-                              const isCurrent = (activeServiceImages[srv.id] || srv.image_url || "") === url;
-                              return (
-                                <button
-                                  key={idx}
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setActiveServiceImages(prev => ({ ...prev, [srv.id]: url }));
-                                  }}
-                                  className={`w-5 h-5 rounded-md border overflow-hidden shrink-0 transition-all ${
-                                    isCurrent
-                                      ? 'border-[#c5a059] scale-110'
-                                      : 'border-slate-600 hover:border-slate-400'
-                                  }`}
-                                >
-                                  <img src={url} alt={`${srv.name} – foto`} loading="lazy" className="w-full h-full object-cover" />
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
                       </div>
 
                       {/* Detalles del Servicio */}
@@ -810,6 +790,18 @@ export default function BusinessDetail({
                   </div>
                 );
               })}
+            </div>
+            <Pagination
+              page={servicePages.page}
+              totalPages={servicePages.totalPages}
+              onChange={servicePages.setPage}
+              start={servicePages.start}
+              shown={servicePages.pageItems.length}
+              total={servicePages.total}
+              noun="servicios"
+              scrollTargetId="detail-services-list"
+              id="services-pagination"
+            />
             </div>
           )
         )}

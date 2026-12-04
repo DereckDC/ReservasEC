@@ -27,6 +27,7 @@ const ROLE_LABELS: Record<BusinessMember['role'], string> = {
 export default function ScheduleSettingsPanel({ business, professionals, branches, restrictToBranchId, canManageTeam, onSaved }: ScheduleSettingsPanelProps) {
   const [rules, setRules] = useState({
     slot_interval_minutes: business.slot_interval_minutes ?? null,
+    buffer_minutes: business.buffer_minutes ?? 15,
     min_advance_minutes: business.min_advance_minutes ?? 60,
     max_advance_days: business.max_advance_days ?? 60,
     cancellation_hours: business.cancellation_hours ?? 12,
@@ -156,6 +157,13 @@ export default function ScheduleSettingsPanel({ business, professionals, branche
               <option value="">Según la duración de cada servicio</option>
               {[10, 15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>Cada {m} minutos</option>)}
             </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">Margen entre citas</label>
+            <select value={rules.buffer_minutes} onChange={(e) => setRules({ ...rules, buffer_minutes: Number(e.target.value) })} className={inputClass} id="buffer-minutes-select">
+              {[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m === 0 ? 'Sin margen' : `${m} minutos tras cada cita`}</option>)}
+            </select>
+            <p className="text-[10px] text-[#e2e8f0]/40">Tiempo para limpiar y preparar: el profesional vuelve a estar disponible al terminar el servicio más este margen.</p>
           </div>
           <div className="space-y-1.5">
             <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">Anticipación mínima para reservar</label>

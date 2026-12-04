@@ -299,7 +299,7 @@ export const db = {
     if (business.is_visible !== undefined) payload.is_visible = business.is_visible;
     if (business.google_maps_url !== undefined) payload.google_maps_url = business.google_maps_url;
     const extraFields: (keyof Business)[] = [
-      'email', 'whatsapp', 'timezone', 'slot_interval_minutes', 'min_advance_minutes',
+      'email', 'whatsapp', 'timezone', 'slot_interval_minutes', 'buffer_minutes', 'min_advance_minutes',
       'max_advance_days', 'cancellation_hours', 'auto_confirm', 'plan', 'status'
     ];
     extraFields.forEach((field) => {

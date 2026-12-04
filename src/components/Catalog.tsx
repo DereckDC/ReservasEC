@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, MapPin, Phone, Star, Sparkles, Building, ArrowRight, BookOpen, MessageSquare, Image as ImageIcon } from 'lucide-react';
 import { db } from '../lib/db';
 import { Business, Category } from '../types';
+import Pagination, { usePageSize, usePagination } from './Pagination';
 
 interface CatalogProps {
   onSelectBusiness: (slug: string) => void;
@@ -53,6 +54,9 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
     const matchesCategory = selectedCategory === 'Todos' || biz.category === selectedCategory;
     return isVisible && matchesSearch && matchesCategory;
   });
+
+  const pageSize = usePageSize();
+  const bizPages = usePagination<Business>(filteredBusinesses, pageSize, `${searchQuery}|${selectedCategory}`);
 
   if (loading) {
     return (
@@ -142,8 +146,9 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
           )}
         </div>
       ) : (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="businesses-catalog-grid">
-          {filteredBusinesses.map((biz) => {
+          {bizPages.pageItems.map((biz) => {
             return (
               <div 
                 key={biz.id} 
@@ -249,6 +254,18 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
               </div>
             );
           })}
+        </div>
+        <Pagination
+          page={bizPages.page}
+          totalPages={bizPages.totalPages}
+          onChange={bizPages.setPage}
+          start={bizPages.start}
+          shown={bizPages.pageItems.length}
+          total={bizPages.total}
+          noun="establecimientos"
+          scrollTargetId="businesses-catalog-grid"
+          id="catalog-pagination"
+        />
         </div>
       )}
 

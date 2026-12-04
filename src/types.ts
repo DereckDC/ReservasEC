@@ -98,6 +98,8 @@ export interface Business {
   timezone?: string;
   // Reglas de agenda
   slot_interval_minutes?: number | null;
+  /** Minutos libres que el profesional necesita tras cada cita */
+  buffer_minutes?: number;
   min_advance_minutes?: number;
   max_advance_days?: number;
   cancellation_hours?: number;
