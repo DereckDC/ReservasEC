@@ -15,7 +15,7 @@ import {
   validarIdentificacion,
   type TipoIdentificacion,
 } from './identificacion.js';
-import { consultarAutorizacion, enviarRecepcion, esClaveYaRegistrada, type SriMensaje } from './webservice.js';
+import { consultarAutorizacion, enviarRecepcion, esClaveYaRegistrada, esSecuencialRegistrado, type SriMensaje } from './webservice.js';
 
 export interface TaxSettingsRow {
   business_id: string;
@@ -282,7 +282,10 @@ export async function sendToSri(invoice: any) {
         await update({ status: 'received', sri_messages: recepcion.mensajes });
       } else {
         await update({ status: 'rejected', sri_messages: recepcion.mensajes });
-        return summarize(current, `El SRI devolvió el comprobante: ${formatMessages(recepcion.mensajes)}`);
+        const hint = esSecuencialRegistrado(recepcion)
+          ? ' El número ya se usó antes con este RUC: sube el "siguiente secuencial" de la sucursal y vuelve a emitir.'
+          : '';
+        return summarize(current, `El SRI devolvió el comprobante: ${formatMessages(recepcion.mensajes)}.${hint}`);
       }
     }
 

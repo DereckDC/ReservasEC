@@ -119,6 +119,12 @@ export async function consultarAutorizacion(claveAcceso: string, ambiente: '1' |
   return { estado, numeroAutorizacion, fechaAutorizacion, comprobante, mensajes: parseMensajes(autorizacion), xmlAutorizado };
 }
 
-/** El error 43 indica que la clave ya fue recibida antes: se continúa con la autorización. */
+/**
+ * El error 43 ("CLAVE ACCESO REGISTRADA") indica que esta misma clave ya fue recibida: se continúa con la autorización.
+ * Ojo: el 45 ("SECUENCIAL REGISTRADO") es otro caso —el número ya se usó con otra clave— y es un rechazo.
+ */
 export const esClaveYaRegistrada = (r: RespuestaRecepcion) =>
-  r.mensajes.some((m) => m.identificador === '43' || /REGISTRAD/i.test(m.mensaje || ''));
+  r.mensajes.some((m) => m.identificador === '43' || (!m.identificador && /CLAVE.*REGISTRAD/i.test(m.mensaje || '')));
+
+/** El error 45 indica que el secuencial ya fue usado para este RUC, establecimiento y punto de emisión. */
+export const esSecuencialRegistrado = (r: { mensajes: SriMensaje[] }) => r.mensajes.some((m) => m.identificador === '45');
