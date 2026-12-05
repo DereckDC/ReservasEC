@@ -123,6 +123,57 @@ export function appointmentEmail(data: AppointmentEmailData, event: 'created' | 
   return { subject, html };
 }
 
+const fmtDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Guayaquil' });
+
+/** Comprobante del pago del plan de un negocio. */
+export function subscriptionReceiptEmail(data: {
+  businessName: string;
+  planName: string;
+  cycleLabel: string;
+  extraProfessionals: number;
+  amount: number;
+  periodEnd: string;
+  authorizationCode?: string | null;
+  card?: string | null;
+}) {
+  const rows: [string, string][] = [
+    ['Negocio', data.businessName],
+    ['Plan', `${data.planName} (${data.cycleLabel})`],
+  ];
+  if (data.extraProfessionals > 0) rows.push(['Profesionales adicionales', String(data.extraProfessionals)]);
+  rows.push(['Total pagado', `$${data.amount.toFixed(2)} (IVA incluido)`], ['Plan pagado hasta', fmtDate(data.periodEnd)]);
+  if (data.authorizationCode) rows.push(['Autorización', data.authorizationCode]);
+  if (data.card) rows.push(['Tarjeta', data.card]);
+  return {
+    subject: `Pago recibido · Plan ${data.planName} de ReservasEC`,
+    html: layout(
+      'Comprobante de pago de tu plan',
+      `<p style="font-size:15px;margin-top:0">¡Gracias! Tu plan quedó activo.</p>
+       <table style="width:100%;font-size:14px;border-collapse:collapse;background:#f8fafc;border-left:4px solid #c5a059">
+         ${rows.map(([k, v]) => `<tr><td style="padding:6px 12px;color:#718096;width:190px">${escapeHtml(k)}</td><td style="padding:6px 12px;color:#2d3748"><strong>${escapeHtml(v)}</strong></td></tr>`).join('')}
+       </table>
+       <p style="font-size:13px;color:#4a5568">Puedes ver el historial de pagos en tu panel, en <strong>Mi Plan</strong>.</p>`,
+    ),
+  };
+}
+
+/** Aviso de que el plan está por vencer o ya venció. */
+export function subscriptionReminderEmail(data: { businessName: string; planName: string; periodEnd: string; daysLeft: number; url: string }) {
+  const when =
+    data.daysLeft > 1 ? `vence en ${data.daysLeft} días` : data.daysLeft === 1 ? 'vence mañana' : data.daysLeft === 0 ? 'vence hoy' : 'ya venció';
+  return {
+    subject: `Tu plan ${data.planName} de ReservasEC ${when}`,
+    html: layout(
+      'Renovación de tu plan',
+      `<p style="font-size:15px;margin-top:0">Hola,</p>
+       <p style="font-size:14px;color:#4a5568">El plan <strong>${escapeHtml(data.planName)}</strong> de <strong>${escapeHtml(data.businessName)}</strong> ${when} (${escapeHtml(fmtDate(data.periodEnd))}).
+       Tienes 3 días de gracia después del vencimiento; luego tu página deja de recibir reservas en línea hasta que renueves.</p>
+       <p style="text-align:center;margin:24px 0"><a href="${escapeHtml(data.url)}" style="background:#c5a059;color:#0f1115;font-weight:bold;text-decoration:none;padding:12px 22px;border-radius:8px;display:inline-block">Renovar mi plan</a></p>`,
+    ),
+  };
+}
+
 export function welcomeEmail(name: string, email: string) {
   return {
     subject: '¡Bienvenido a ReservasEC!',

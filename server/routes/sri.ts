@@ -5,6 +5,7 @@ import { asyncHandler, HttpError, optionalString, rateLimit, requireUuid } from 
 import { getAdminClient, isBusinessAdmin, isBusinessStaff, requireUser } from '../lib/supabase.js';
 import { frecuenciaDeclaracion } from '../lib/sri/calendario.js';
 import { runTaxJob, syncDeclarations } from '../lib/sri/declaraciones.js';
+import { runSubscriptionJob } from './subscriptions.js';
 import { readCertificateInfo } from '../lib/sri/firma.js';
 import { validarIdentificacion, validarRuc, type TipoIdentificacion } from '../lib/sri/identificacion.js';
 import { issueInvoiceForAppointment, loadTaxSettings, sendToSri, type BuyerInput, type TaxSettingsRow } from '../lib/sri/service.js';
@@ -207,7 +208,10 @@ sriRouter.post(
 const handleCron = asyncHandler(async (req, res) => {
   const secret = process.env.CRON_SECRET || '';
   if (!secret || req.headers.authorization !== `Bearer ${secret}`) throw new HttpError(401, 'No autorizado');
-  res.json({ success: true, report: await runTaxJob() });
+  const report = await runTaxJob();
+  // Misma tarea diaria: planes vencidos y avisos de renovación
+  const subscriptions = await runSubscriptionJob().catch((e) => ({ error: String(e?.message || e) }));
+  res.json({ success: true, report, subscriptions });
 });
 sriRouter.get('/cron/tax', handleCron);
 sriRouter.post('/cron/tax', handleCron);

@@ -13,6 +13,7 @@ const SuperAdminPanel = lazy(() => import('./components/SuperAdminPanel'));
 const ClientAppointments = lazy(() => import('./components/ClientAppointments'));
 const LandingNegocios = lazy(() => import('./components/LandingNegocios'));
 const PaymentResult = lazy(() => import('./components/PaymentResult'));
+const PlanPaymentResult = lazy(() => import('./components/PlanPaymentResult'));
 const MockCheckout = lazy(() => import('./components/MockCheckout'));
 
 const ViewFallback = () => (
@@ -21,7 +22,7 @@ const ViewFallback = () => (
   </div>
 );
 
-export type AdminTab = 'analytics' | 'appointments' | 'services' | 'professionals' | 'info' | 'branches' | 'schedule' | 'payments' | 'billing';
+export type AdminTab = 'analytics' | 'appointments' | 'services' | 'professionals' | 'info' | 'branches' | 'schedule' | 'payments' | 'billing' | 'plan';
 export type SuperadminTab = 'dashboard' | 'users' | 'categories' | 'businesses' | 'leads';
 
 // Rutas con significado propio (no pueden ser slugs de negocio)
@@ -31,6 +32,7 @@ const STATIC_ROUTES: Record<string, string> = {
   'pago/respuesta': 'payment-result',
   'pago/resultado': 'payment-result', // ruta anterior
   'pago/simulado': 'payment-mock',
+  'plan/respuesta': 'plan-result',
 };
 import { AlertCircle, ShieldAlert, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -371,7 +373,7 @@ export default function App() {
         : { title: 'ReservasEC', noindex: true, skip: currentView.startsWith('business:') }
   );
 
-  const STATIC_VIEWS = ['landing', 'payment-result', 'payment-mock'];
+  const STATIC_VIEWS = ['landing', 'payment-result', 'payment-mock', 'plan-result'];
   const sidebarOpenOffsetClass = (showSidebar && !isMobile) ? "sm:pl-[320px]" : "pl-0";
 
   return (
@@ -424,6 +426,9 @@ export default function App() {
             {/* VISTAS DE PAGO */}
             {currentView === 'payment-result' && (
               <PaymentResult onNavigate={handleNavigate} />
+            )}
+            {currentView === 'plan-result' && (
+              <PlanPaymentResult onGoToPlan={() => goToAdminPanel('plan')} />
             )}
             {currentView === 'payment-mock' && (
               <MockCheckout currentUser={currentUser} onNavigate={handleNavigate} onRequireAuth={() => openAuthModal('login')} />

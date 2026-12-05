@@ -503,3 +503,35 @@ export interface BusinessAnalytics {
   professionalLoad: { professionalName: string; count: number }[];
   appointmentsByStatus: { status: string; count: number }[];
 }
+
+// ------------------------------------------------------------------
+// Pago del plan de ReservasEC (lo paga el negocio)
+// ------------------------------------------------------------------
+export type PlanBillingCycle = 'monthly' | 'annual';
+
+export interface SubscriptionPaymentSummary {
+  id: string;
+  status: 'pending' | 'approved' | 'canceled' | 'failed';
+  plan: 'esencial' | 'profesional' | 'premium';
+  plan_name: string;
+  cycle: PlanBillingCycle;
+  extra_professionals: number;
+  environment: 'mock' | 'test' | 'live';
+  amount: number;
+  tax: number;
+  authorization_code?: string | null;
+  card_brand?: string | null;
+  last_digits?: string | null;
+  period_start?: string | null;
+  period_end?: string | null;
+  created_at: string;
+}
+
+export interface SubscriptionOverview {
+  business: Pick<Business, 'id' | 'name' | 'plan' | 'subscription_status' | 'trial_ends_at' | 'current_period_end' | 'extra_professionals'>;
+  usage: { branches: number; professionals: number };
+  payments: SubscriptionPaymentSummary[];
+  tax_rate: number;
+  /** Cómo se cobra: null = pago en línea no disponible todavía. */
+  mode: 'mock' | 'test' | 'live' | null;
+}

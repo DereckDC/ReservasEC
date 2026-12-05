@@ -25,6 +25,7 @@ import SubscriptionBanner from './SubscriptionBanner';
 import ProfessionalScheduleEditor, { validateSchedule } from './ProfessionalScheduleEditor';
 import type { Branch, ProfessionalSchedule } from '../types';
 import BillingPanel from './BillingPanel';
+import PlanPanel from './PlanPanel';
 
 const AVATAR_PRESETS = [
   'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&h=150&fit=crop',
@@ -739,7 +740,9 @@ export default function AdminPanel({
         </div>
       </div>
 
-      {business && !isBranchAdmin && currentUser.role !== 'professional' && <SubscriptionBanner business={business} />}
+      {business && !isBranchAdmin && currentUser.role !== 'professional' && tab !== 'plan' && (
+        <SubscriptionBanner business={business} onChoosePlan={() => setActiveTab('plan')} />
+      )}
 
       {/* Selector de sucursal */}
       {activeBranches.length > 1 && (
@@ -806,6 +809,9 @@ export default function AdminPanel({
         {tab === 'billing' && business && (
           <BillingPanel business={business} appointments={appointments} onChanged={loadBusinessData} />
         )}
+
+        {/* TAB: MI PLAN (pago del plan de ReservasEC) */}
+        {tab === 'plan' && business && currentUser.role !== 'professional' && <PlanPanel business={business} />}
 
         {/* TAB: PAGOS PAYPHONE */}
         {tab === 'payments' && business && (

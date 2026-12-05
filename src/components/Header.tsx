@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, User, LogOut, Shield, Briefcase, Menu, X, Building, TrendingUp, ClipboardList, Settings, Users, FolderTree, Eye, EyeOff, CreditCard, Clock, Store, Inbox, Landmark, Building2 } from 'lucide-react';
+import { Calendar, User, LogOut, Shield, Briefcase, Menu, X, Building, TrendingUp, ClipboardList, Settings, Users, FolderTree, Eye, EyeOff, CreditCard, Clock, Store, Inbox, Landmark, Building2, BadgeCheck } from 'lucide-react';
 import { Profile, Business } from '../types';
 import type { AdminTab, SuperadminTab } from '../App';
 import { motion, AnimatePresence } from 'motion/react';
@@ -483,6 +483,7 @@ export default function Header({
                             { tab: 'schedule', label: currentUser.role === 'branch_admin' ? 'Feriados' : 'Agenda & Equipo', Icon: Clock },
                             { tab: 'payments', label: 'Pagos PayPhone', Icon: CreditCard },
                             { tab: 'billing', label: 'Facturación SRI', Icon: Landmark },
+                            { tab: 'plan', label: 'Mi Plan', Icon: BadgeCheck },
                           ] as const).filter(({ tab }) => currentUser.role !== 'branch_admin' || tab === 'schedule').map(({ tab, label, Icon }) => (
                             <button
                               key={tab}

@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import {
   Business, Profile, Service, Category, Professional, Appointment, Review, ClientHistoryRecord, UserRole,
-  BusinessMember, BusinessMetrics, PlatformMetrics, Payment, PaymentSettings, PaymentSummary, BusinessClosure, Lead,
+  BusinessMember, BusinessMetrics, PlatformMetrics, Payment, PaymentSettings, PaymentSummary, SubscriptionOverview, SubscriptionPaymentSummary, PlanBillingCycle, BusinessClosure, Lead,
   TaxSettings, ElectronicInvoice, InvoiceResult, BuyerData, TaxDeclaration,
   Branch, BranchService, ProfessionalSchedule, PlanLimits
 } from '../types';
@@ -928,6 +928,29 @@ export const db = {
     const res = await apiFetch<{ payment: PaymentSummary }>('/api/payments/mock/complete', {
       body: { clientTransactionId, approved }
     });
+    return res.payment;
+  },
+
+  // --- PLAN DE RESERVASEC (lo paga el negocio) ---
+  async getSubscription(businessId: string): Promise<SubscriptionOverview> {
+    return apiFetch<SubscriptionOverview>(`/api/subscriptions/${businessId}`);
+  },
+
+  async startPlanCheckout(
+    businessId: string,
+    params: { plan: string; cycle: PlanBillingCycle; extra_professionals: number },
+  ): Promise<{ redirectUrl: string; clientTransactionId: string; mode: string }> {
+    return apiFetch(`/api/subscriptions/${businessId}/checkout`, { body: params });
+  },
+
+  async confirmPlanPayment(params: {
+    id?: string | null;
+    clientTransactionId: string;
+    cancelled?: boolean;
+    approved?: boolean;
+    returnQuery?: string;
+  }): Promise<SubscriptionPaymentSummary> {
+    const res = await apiFetch<{ payment: SubscriptionPaymentSummary }>('/api/subscriptions/confirm', { body: params });
     return res.payment;
   },
 

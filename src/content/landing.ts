@@ -74,6 +74,23 @@ export const PLANS = [
   },
 ];
 
+export type PlanId = 'esencial' | 'profesional' | 'premium';
+export type BillingCycle = 'monthly' | 'annual';
+
+/**
+ * Valor de un plan antes de IVA, en USD.
+ * Anual = 10 meses (2 gratis), igual para los profesionales adicionales.
+ * Premium ya incluye profesionales ilimitados.
+ */
+export function planQuote(planId: PlanId, cycle: BillingCycle, extraProfessionals = 0) {
+  const plan = PLANS.find((p) => p.id === planId);
+  if (!plan) throw new Error('Plan inválido');
+  const extra = planId === 'premium' ? 0 : Math.max(0, Math.floor(extraProfessionals));
+  const base = Number(cycle === 'annual' ? plan.annual : plan.price);
+  const addon = extra * PROFESSIONAL_ADDON_PRICE * (cycle === 'annual' ? 10 : 1);
+  return { plan, extra, base, addon, subtotal: base + addon };
+}
+
 /** Más de 5 sucursales: cotización personalizada. */
 export const ENTERPRISE_NOTE = '¿Más de 5 sucursales? Escríbenos y te preparamos una propuesta a la medida.';
 

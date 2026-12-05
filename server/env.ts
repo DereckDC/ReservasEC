@@ -35,6 +35,18 @@ export const env = {
     port: Number(process.env.SMTP_PORT || 465),
   },
   leadsNotifyEmail: process.env.LEADS_NOTIFY_EMAIL || '',
+  /**
+   * Cuenta PayPhone de ReservasEC para cobrar los planes a los negocios
+   * (distinta de la cuenta de cada negocio, que cobra a sus clientes).
+   * PLATFORM_PAYPHONE_ENV: 'test' (pruebas) o 'live' (producción).
+   */
+  platformPayphone: {
+    token: (process.env.PLATFORM_PAYPHONE_TOKEN || '').trim(),
+    storeId: (process.env.PLATFORM_PAYPHONE_STORE_ID || '').trim(),
+    environment: (process.env.PLATFORM_PAYPHONE_ENV === 'live' ? 'live' : 'test') as 'test' | 'live',
+  },
+  /** IVA que se suma a los precios de los planes (publicados "+ IVA"). */
+  planTaxRate: Number(process.env.PLAN_TAX_RATE || 15),
 };
 
 export type Env = typeof env;
