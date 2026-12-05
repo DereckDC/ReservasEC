@@ -1,7 +1,8 @@
 import { randomInt } from 'node:crypto';
 import { Router } from 'express';
 import { env } from '../env.js';
-import { asyncHandler, HttpError, rateLimit, requireString, requireUuid } from '../lib/http.js';
+import { decryptSecret, encryptSecret } from '../lib/crypto.js';
+import { asyncHandler, HttpError, optionalString, rateLimit, requireString, requireUuid } from '../lib/http.js';
 import { sendMail, subscriptionReceiptEmail, subscriptionReminderEmail } from '../lib/email.js';
 import {
   computePayphoneAmounts,
@@ -11,7 +12,7 @@ import {
   normalizeCardBrand,
   PayphoneError,
 } from '../lib/payphone.js';
-import { getAdminClient, getBusinessAdminEmails, isBusinessAdmin, requireUser } from '../lib/supabase.js';
+import { getAdminClient, getBusinessAdminEmails, isBusinessAdmin, isSuperadmin, requireUser } from '../lib/supabase.js';
 import { PLAN_NAMES, planQuote, type BillingCycle, type PlanId } from '../../src/content/landing.js';
 
 /**
@@ -23,16 +24,51 @@ export const subscriptionsRouter = Router();
 type Mode = 'mock' | 'test' | 'live';
 const CYCLE_LABELS: Record<BillingCycle, string> = { monthly: 'mensual', annual: 'anual' };
 
+interface PlatformPayphone {
+  token: string;
+  storeId: string;
+  environment: 'test' | 'live';
+}
+
+let cachedPlatform: { at: number; value: PlatformPayphone | null } | null = null;
+
+/**
+ * Credenciales PayPhone de ReservasEC: primero las que el superadministrador guarda en la
+ * plataforma (cifradas en platform_payment_settings) y, si no hay, las variables PLATFORM_PAYPHONE_*.
+ */
+async function loadPlatformPayphone(): Promise<PlatformPayphone | null> {
+  if (cachedPlatform && Date.now() - cachedPlatform.at < 30_000) return cachedPlatform.value;
+  let value: PlatformPayphone | null = null;
+  const { data: row } = await getAdminClient().from('platform_payment_settings').select('*').eq('id', 1).maybeSingle();
+  if (row?.enabled && row.token_encrypted && env.paymentSecretsKey.length >= 32) {
+    value = {
+      token: decryptSecret(row.token_encrypted, env.paymentSecretsKey),
+      storeId: row.store_id || '',
+      environment: row.environment === 'live' ? 'live' : 'test',
+    };
+  } else if (!row?.token_encrypted && env.platformPayphone.token) {
+    value = { ...env.platformPayphone };
+  }
+  cachedPlatform = { at: Date.now(), value };
+  return value;
+}
+
+export function clearPlatformPayphoneCache() {
+  cachedPlatform = null;
+}
+
 /** Cómo se cobra en este servidor; null = pago en línea no disponible. */
-function paymentMode(): Mode | null {
-  if (env.platformPayphone.token) return env.platformPayphone.environment;
+async function paymentMode(): Promise<Mode | null> {
+  const platform = await loadPlatformPayphone();
+  if (platform) return platform.environment;
   if (env.allowMockPayments) return 'mock';
   return null;
 }
 
-function platformPayphone() {
-  if (!env.platformPayphone.token) throw new HttpError(503, 'El pago de planes en línea no está configurado');
-  return createPayphoneClient(env.payphoneBaseUrl, env.platformPayphone.token);
+async function platformPayphone() {
+  const platform = await loadPlatformPayphone();
+  if (!platform) throw new HttpError(503, 'El pago de planes en línea no está configurado');
+  return { client: createPayphoneClient(env.payphoneBaseUrl, platform.token), storeId: platform.storeId };
 }
 
 async function requireAdmin(req: any, businessId: string) {
@@ -173,7 +209,7 @@ subscriptionsRouter.get(
       usage: { branches: branches ?? 0, professionals: professionals ?? 0 },
       payments: (payments || []).filter((p: any) => p.status !== 'pending' || Date.now() - Date.parse(p.created_at) < 15 * 60_000).map(summary),
       tax_rate: env.planTaxRate,
-      mode: paymentMode(),
+      mode: await paymentMode(),
     });
   }),
 );
@@ -187,7 +223,7 @@ subscriptionsRouter.post(
   asyncHandler(async (req, res) => {
     const businessId = requireUuid(req.params.businessId, 'businessId');
     const user = await requireAdmin(req, businessId);
-    const mode = paymentMode();
+    const mode = await paymentMode();
     if (!mode) throw new HttpError(503, 'El pago de planes en línea aún no está disponible. Escríbenos por WhatsApp para activarlo.');
 
     const { plan, cycle, quote, amounts } = parseQuote(req.body);
@@ -221,10 +257,11 @@ subscriptionsRouter.post(
     }
 
     try {
-      const result = await platformPayphone().prepare({
+      const payphone = await platformPayphone();
+      const result = await payphone.client.prepare({
         ...amounts,
         clientTransactionId,
-        storeId: env.platformPayphone.storeId || null,
+        storeId: payphone.storeId || null,
         reference: `Plan ${PLAN_NAMES[plan]} ${CYCLE_LABELS[cycle]} - ${biz?.name || 'ReservasEC'}`,
         email: user.email,
         responseUrl: `${env.appUrl}/plan/respuesta`,
@@ -290,7 +327,7 @@ subscriptionsRouter.post(
 
     let result;
     try {
-      result = await platformPayphone().confirm(transactionId, clientTransactionId);
+      result = await (await platformPayphone()).client.confirm(transactionId, clientTransactionId);
     } catch (err) {
       if (err instanceof PayphoneError) {
         console.error('[planes] Confirm falló:', err.status, err.details);
@@ -313,6 +350,87 @@ subscriptionsRouter.post(
       response: result,
     });
     res.json({ success: true, payment: summary(updated) });
+  }),
+);
+
+// ---------------------------------------------------------------------
+// Superadministrador: credenciales PayPhone de ReservasEC y cobros recibidos
+// ---------------------------------------------------------------------
+async function requireSuperadmin(req: any) {
+  const user = await requireUser(req);
+  if (!(await isSuperadmin(user.id))) throw new HttpError(403, 'Solo el súper administrador puede gestionar el cobro de planes');
+  return user;
+}
+
+async function platformSettingsView() {
+  const { data: row } = await getAdminClient().from('platform_payment_settings').select('*').eq('id', 1).maybeSingle();
+  const usingEnv = !row?.token_encrypted && Boolean(env.platformPayphone.token);
+  return {
+    enabled: usingEnv ? true : Boolean(row?.enabled),
+    environment: (usingEnv ? env.platformPayphone.environment : row?.environment || 'test') as 'test' | 'live',
+    store_id: usingEnv ? env.platformPayphone.storeId : row?.store_id || '',
+    has_token: Boolean(row?.token_encrypted) || usingEnv,
+    source: row?.token_encrypted ? 'platform' : usingEnv ? 'env' : null,
+    encryption_configured: env.paymentSecretsKey.length >= 32,
+    mock_allowed: env.allowMockPayments,
+    mode: await paymentMode(),
+    tax_rate: env.planTaxRate,
+    response_url: `${env.appUrl}/plan/respuesta`,
+    domain: env.appUrl,
+    updated_at: row?.updated_at || null,
+  };
+}
+
+subscriptionsRouter.get(
+  '/platform/plan-billing',
+  asyncHandler(async (req, res) => {
+    await requireSuperadmin(req);
+    const { data: payments } = await getAdminClient()
+      .from('subscription_payments')
+      .select('*, business:businesses(name, slug)')
+      .neq('status', 'pending')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    res.json({
+      success: true,
+      settings: await platformSettingsView(),
+      payments: (payments || []).map((p: any) => ({ ...summary(p), business_name: p.business?.name || '—' })),
+    });
+  }),
+);
+
+subscriptionsRouter.put(
+  '/platform/plan-billing',
+  asyncHandler(async (req, res) => {
+    const user = await requireSuperadmin(req);
+    const body = req.body || {};
+    const environment = body.environment;
+    if (!['test', 'live'].includes(environment)) throw new HttpError(400, 'Ambiente inválido');
+    const admin = getAdminClient();
+    const { data: current } = await admin.from('platform_payment_settings').select('token_encrypted').eq('id', 1).maybeSingle();
+
+    let tokenEncrypted: string | null = current?.token_encrypted ?? null;
+    const newToken = optionalString(body.token, 'token', 4000);
+    if (newToken) {
+      if (env.paymentSecretsKey.length < 32) throw new HttpError(503, 'Falta PAYMENT_SECRETS_KEY (mínimo 32 caracteres) en el servidor');
+      tokenEncrypted = encryptSecret(newToken, env.paymentSecretsKey);
+    }
+    if (body.clear_token === true) tokenEncrypted = null;
+    const enabled = Boolean(body.enabled);
+    if (enabled && !tokenEncrypted) throw new HttpError(400, 'Para activar el cobro de planes necesitas el token de PayPhone');
+
+    const { error } = await admin.from('platform_payment_settings').upsert({
+      id: 1,
+      enabled,
+      environment,
+      store_id: optionalString(body.store_id, 'store_id', 200),
+      token_encrypted: tokenEncrypted,
+      updated_by: user.id,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) throw error;
+    clearPlatformPayphoneCache();
+    res.json({ success: true, settings: await platformSettingsView() });
   }),
 );
 

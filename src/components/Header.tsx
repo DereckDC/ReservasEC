@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, User, LogOut, Shield, Briefcase, Menu, X, Building, TrendingUp, ClipboardList, Settings, Users, FolderTree, Eye, EyeOff, CreditCard, Clock, Store, Inbox, Landmark, Building2, BadgeCheck } from 'lucide-react';
+import { Calendar, User, LogOut, Shield, Briefcase, Menu, X, Building, TrendingUp, ClipboardList, Settings, Users, FolderTree, Eye, EyeOff, CreditCard, Clock, Store, Inbox, Landmark, Building2, BadgeCheck, Wallet } from 'lucide-react';
 import { Profile, Business } from '../types';
 import type { AdminTab, SuperadminTab } from '../App';
 import { motion, AnimatePresence } from 'motion/react';
@@ -569,6 +569,18 @@ export default function Header({
                       >
                         <Inbox className="w-4 h-4 shrink-0 text-[#c5a059]" />
                         <span>Leads de Negocios</span>
+                      </button>
+
+                      <button
+                        onClick={() => { onNavigate('superadmin'); setSuperadminTab('plan-billing'); setShowSidebar(false); }}
+                        className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border text-left ${
+                          currentView === 'superadmin' && superadminTab === 'plan-billing'
+                            ? 'bg-[#c5a059]/10 text-[#c5a059] border-[#c5a059]/30 shadow-sm'
+                            : 'text-[#e2e8f0]/70 hover:text-[#c5a059] hover:bg-white/5 border-transparent'
+                        }`}
+                      >
+                        <Wallet className="w-4 h-4 shrink-0 text-[#c5a059]" />
+                        <span>Cobro de Planes</span>
                       </button>
                     </div>
                   )}

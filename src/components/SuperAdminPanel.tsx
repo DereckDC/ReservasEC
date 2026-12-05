@@ -13,6 +13,7 @@ import { fileToBase64Optimized } from '../lib/imageUtils';
 import { Profile, Category, Business, UserRole, Appointment, Service } from '../types';
 import type { SuperadminTab } from '../App';
 import LeadsPanel from './LeadsPanel';
+import PlanBillingPanel from './PlanBillingPanel';
 import SetPasswordModal from './SetPasswordModal';
 import SubscriptionControls from './SubscriptionControls';
 
@@ -602,6 +603,9 @@ export default function SuperAdminPanel({
 
         {/* TAB: LEADS DE LA LANDING PARA NEGOCIOS */}
         {activeTab === 'leads' && <LeadsPanel />}
+
+        {/* TAB: COBRO DE PLANES (cuenta PayPhone de ReservasEC) */}
+        {activeTab === 'plan-billing' && <PlanBillingPanel />}
 
         {/* TAB 2: CATEGORÍAS */}
         {activeTab === 'categories' && (

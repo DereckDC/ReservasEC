@@ -23,7 +23,7 @@ const ViewFallback = () => (
 );
 
 export type AdminTab = 'analytics' | 'appointments' | 'services' | 'professionals' | 'info' | 'branches' | 'schedule' | 'payments' | 'billing' | 'plan';
-export type SuperadminTab = 'dashboard' | 'users' | 'categories' | 'businesses' | 'leads';
+export type SuperadminTab = 'dashboard' | 'users' | 'categories' | 'businesses' | 'leads' | 'plan-billing';
 
 // Rutas con significado propio (no pueden ser slugs de negocio)
 const STATIC_ROUTES: Record<string, string> = {

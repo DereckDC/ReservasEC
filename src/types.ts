@@ -535,3 +535,25 @@ export interface SubscriptionOverview {
   /** Cómo se cobra: null = pago en línea no disponible todavía. */
   mode: 'mock' | 'test' | 'live' | null;
 }
+
+/** Credenciales PayPhone de ReservasEC para cobrar los planes (vista del superadministrador). */
+export interface PlatformBillingSettings {
+  enabled: boolean;
+  environment: 'test' | 'live';
+  store_id: string;
+  has_token: boolean;
+  /** De dónde salen las credenciales: guardadas en la plataforma, variables de entorno o ninguna. */
+  source: 'platform' | 'env' | null;
+  encryption_configured: boolean;
+  mock_allowed: boolean;
+  mode: 'mock' | 'test' | 'live' | null;
+  tax_rate: number;
+  response_url: string;
+  domain: string;
+  updated_at: string | null;
+}
+
+export interface PlatformBillingOverview {
+  settings: PlatformBillingSettings;
+  payments: (SubscriptionPaymentSummary & { business_name: string })[];
+}

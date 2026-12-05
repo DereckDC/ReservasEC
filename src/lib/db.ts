@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import {
   Business, Profile, Service, Category, Professional, Appointment, Review, ClientHistoryRecord, UserRole,
-  BusinessMember, BusinessMetrics, PlatformMetrics, Payment, PaymentSettings, PaymentSummary, SubscriptionOverview, SubscriptionPaymentSummary, PlanBillingCycle, BusinessClosure, Lead,
+  BusinessMember, BusinessMetrics, PlatformMetrics, Payment, PaymentSettings, PaymentSummary, SubscriptionOverview, PlatformBillingOverview, PlatformBillingSettings, SubscriptionPaymentSummary, PlanBillingCycle, BusinessClosure, Lead,
   TaxSettings, ElectronicInvoice, InvoiceResult, BuyerData, TaxDeclaration,
   Branch, BranchService, ProfessionalSchedule, PlanLimits
 } from '../types';
@@ -934,6 +934,21 @@ export const db = {
   // --- PLAN DE RESERVASEC (lo paga el negocio) ---
   async getSubscription(businessId: string): Promise<SubscriptionOverview> {
     return apiFetch<SubscriptionOverview>(`/api/subscriptions/${businessId}`);
+  },
+
+  async getPlatformBilling(): Promise<PlatformBillingOverview> {
+    return apiFetch<PlatformBillingOverview>('/api/platform/plan-billing');
+  },
+
+  async savePlatformBilling(params: {
+    enabled: boolean;
+    environment: 'test' | 'live';
+    store_id: string;
+    token?: string;
+    clear_token?: boolean;
+  }): Promise<PlatformBillingSettings> {
+    const res = await apiFetch<{ settings: PlatformBillingSettings }>('/api/platform/plan-billing', { method: 'PUT', body: params });
+    return res.settings;
   },
 
   async startPlanCheckout(
