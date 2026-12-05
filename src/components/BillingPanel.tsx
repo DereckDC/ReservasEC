@@ -425,7 +425,7 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
       {/* ------------------------------------------------------------- DECLARACIONES */}
       {tab === 'declarations' && (
         <section className="space-y-4">
-          <div className="bg-sky-500/10 border border-sky-500/30 rounded-xl p-4 text-xs text-sky-100 leading-relaxed">
+          <div className="bg-[#1c2128] border border-sky-500/30 rounded-xl p-4 text-xs text-sky-100 leading-relaxed">
             Calculamos tu declaración de IVA (formulario 104) con tus <strong>facturas autorizadas</strong> y te avisamos por correo
             {settings?.reminder_days ? ` ${settings.reminder_days} días` : ''} antes del vencimiento. El SRI no permite que sistemas externos
             presenten la declaración: ingresa a <strong>SRI en línea</strong> y registra estos valores (o compártelos con tu contador).
@@ -440,10 +440,10 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
           ) : (
             <>
               <div className="flex items-center justify-between">
-                <p className="text-xs text-[#e2e8f0]/60">
+                <p className="text-xs text-slate-600">
                   Frecuencia: <strong className="capitalize">{settings.declaration_frequency}</strong> · Vencimiento según el 9.º dígito del RUC ({settings.ruc[8]})
                 </p>
-                <button onClick={loadDeclarations} className="flex items-center gap-1.5 text-xs border border-[#2d333b] rounded-lg px-3 py-1.5 hover:text-[#c5a059]">
+                <button onClick={loadDeclarations} className="flex items-center gap-1.5 text-xs text-slate-700 border border-slate-300 rounded-lg px-3 py-1.5 hover:text-[#c5a059]">
                   <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} /> Recalcular
                 </button>
               </div>
