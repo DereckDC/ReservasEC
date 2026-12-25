@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { db } from '../lib/db';
 import Notice from './Notice';
+import PasswordInput from './PasswordInput';
 import { money } from '../lib/format';
 import { downloadRide, downloadText } from '../lib/ride';
 import { validarIdentificacion } from '../../server/lib/sri/identificacion';
@@ -587,7 +588,7 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
               </div>
               <div>
                 <Label>Contraseña de la firma</Label>
-                <input type="password" value={certPassword} onChange={(e) => setCertPassword(e.target.value)} disabled={!certFile} className={inputClass} autoComplete="off" />
+                <PasswordInput aria-label="Contraseña de la firma" value={certPassword} onChange={(e) => setCertPassword(e.target.value)} disabled={!certFile} className={inputClass} autoComplete="off" />
               </div>
             </div>
             <p className="text-micro text-[#e2e8f0]/70">

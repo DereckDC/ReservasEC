@@ -59,7 +59,7 @@ export default function SetPasswordModal({ user, onClose }: { user: Profile; onC
             className={inputClass}
             aria-label="Nueva contraseña"
           />
-          <button type="button" onClick={() => setShow(!show)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#e2e8f0]/70" aria-label={show ? 'Ocultar' : 'Mostrar'}>
+          <button type="button" onClick={() => setShow(!show)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#e2e8f0]/70" aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
             {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         </div>

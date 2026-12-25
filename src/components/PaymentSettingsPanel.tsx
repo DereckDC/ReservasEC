@@ -3,6 +3,7 @@ import { CreditCard, ExternalLink, KeyRound, Loader2, RotateCcw, Save, ShieldChe
 import { db } from '../lib/db';
 import ConfirmDialog from './ConfirmDialog';
 import Notice from './Notice';
+import PasswordInput from './PasswordInput';
 import { money } from '../lib/format';
 import { Payment, PaymentEnvironment, PaymentSettings, Service } from '../types';
 
@@ -174,8 +175,7 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
               <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70 flex items-center gap-1">
                 <KeyRound className="w-3 h-3" /> Token de PayPhone
               </label>
-              <input aria-label="Token de PayPhone"
-                type="password"
+              <PasswordInput aria-label="Token de PayPhone"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 placeholder={settings.has_token ? '•••••••• (guardado y cifrado; escribe uno nuevo para reemplazarlo)' : 'Pega aquí el token de tu aplicación PayPhone'}

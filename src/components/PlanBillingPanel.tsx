@@ -3,6 +3,7 @@ import { BadgeCheck, ExternalLink, KeyRound, Loader2, RefreshCw, Save, Wallet } 
 import { db } from '../lib/db';
 import { money } from '../lib/format';
 import Notice from './Notice';
+import PasswordInput from './PasswordInput';
 import { PlatformBillingOverview, PlatformBillingSettings } from '../types';
 
 const inputClass =
@@ -141,8 +142,7 @@ export default function PlanBillingPanel() {
             <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70 flex items-center gap-1">
               <KeyRound className="w-3 h-3" /> Token de PayPhone
             </label>
-            <input
-              type="password"
+            <PasswordInput aria-label="Token de PayPhone"
               value={token}
               onChange={(e) => setToken(e.target.value)}
               placeholder={s.source === 'platform' ? '•••••••• (guardado y cifrado; escribe uno nuevo para reemplazarlo)' : 'Pega aquí el token de la aplicación PayPhone de ReservasEC'}

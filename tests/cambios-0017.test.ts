@@ -96,6 +96,12 @@ describe('avisos propios', () => {
     expect(getDialogState().confirm).toBeNull();
   });
 
+  it('las contraseñas tienen botón para mostrarlas', () => {
+    for (const file of readdirSync('src/components').filter((f) => f.endsWith('.tsx'))) {
+      expect(readFileSync(`src/components/${file}`, 'utf8'), `${file}: usa <PasswordInput>`).not.toMatch(/type="password"/);
+    }
+  });
+
   it('nadie usa alert(), confirm() del navegador ni letra menor a 11px', () => {
     for (const file of readdirSync('src/components').filter((f) => f.endsWith('.tsx'))) {
       const source = readFileSync(`src/components/${file}`, 'utf8');
