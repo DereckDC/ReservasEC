@@ -23,7 +23,7 @@ const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
 const PAY_STATUS: Record<SubscriptionPaymentSummary['status'], { label: string; cls: string }> = {
   approved: { label: 'Aprobado', cls: 'text-emerald-300' },
   pending: { label: 'En proceso', cls: 'text-amber-300' },
-  canceled: { label: 'No completado', cls: 'text-[#e2e8f0]/50' },
+  canceled: { label: 'No completado', cls: 'text-[#e2e8f0]/70' },
   failed: { label: 'Fallido', cls: 'text-red-300' },
 };
 
@@ -102,7 +102,7 @@ export default function PlanPanel({ business }: PlanPanelProps) {
 
   if (!data && !error) {
     return (
-      <div className="py-16 text-center text-xs text-[#e2e8f0]/60" id="plan-panel">
+      <div className="py-16 text-center text-xs text-[#e2e8f0]/70" id="plan-panel">
         <Loader2 className="w-5 h-5 animate-spin mx-auto text-[#c5a059]" />
       </div>
     );
@@ -118,7 +118,7 @@ export default function PlanPanel({ business }: PlanPanelProps) {
           <h3 className="font-display italic font-bold text-base text-[#c5a059] flex items-center gap-2">
             <BadgeCheck className="w-4 h-4" /> Mi Plan
           </h3>
-          <p className="text-xs text-[#e2e8f0]/60 mt-0.5">
+          <p className="text-xs text-[#e2e8f0]/70 mt-0.5">
             {status === 'trialing'
               ? trialRunning
                 ? `Estás en la prueba gratuita del plan Profesional hasta el ${fmtDate(biz?.trial_ends_at)}.`
@@ -127,11 +127,11 @@ export default function PlanPanel({ business }: PlanPanelProps) {
                 ? `Plan ${PLAN_NAMES[currentPlan]} pagado hasta el ${fmtDate(biz?.current_period_end)}.`
                 : `Tu plan ${PLAN_NAMES[currentPlan]} venció. Renueva para volver a recibir reservas en línea.`}
           </p>
-          <p className="text-[11px] text-[#e2e8f0]/50 mt-1">
+          <p className="text-micro text-[#e2e8f0]/70 mt-1">
             En uso: {usage.branches} sucursal(es) activa(s) · {usage.professionals} profesional(es) activo(s)
           </p>
         </div>
-        <span className={`self-start md:self-center text-[10px] font-bold px-2.5 py-1 rounded-full border ${badge.cls}`}>{badge.label}</span>
+        <span className={`self-start md:self-center text-micro font-bold px-2.5 py-1 rounded-full border ${badge.cls}`}>{badge.label}</span>
       </div>
 
       {/* Periodo */}
@@ -154,7 +154,7 @@ export default function PlanPanel({ business }: PlanPanelProps) {
             </button>
           ))}
         </div>
-        <span className="text-[11px] text-slate-500">Precios en USD + IVA ({taxRate}%).</span>
+        <span className="text-micro text-slate-500">Precios en USD + IVA ({taxRate}%).</span>
       </div>
 
       {/* Planes */}
@@ -176,21 +176,21 @@ export default function PlanPanel({ business }: PlanPanelProps) {
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-display italic font-bold text-lg text-[#c5a059]">{p.name}</span>
-                {isCurrent && <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-300">Tu plan</span>}
-                {!isCurrent && p.highlight && <span className="text-[9px] font-bold uppercase tracking-wider text-[#c5a059]">Recomendado</span>}
+                {isCurrent && <span className="text-micro font-bold uppercase tracking-wider text-emerald-300">Tu plan</span>}
+                {!isCurrent && p.highlight && <span className="text-micro font-bold uppercase tracking-wider text-[#c5a059]">Recomendado</span>}
               </div>
               <p className="mt-1">
                 <span className="text-2xl font-bold">${cycle === 'annual' ? p.annual : p.price}</span>
-                <span className="text-xs text-[#e2e8f0]/60"> {cycle === 'annual' ? '/año' : '/mes'} + IVA</span>
+                <span className="text-xs text-[#e2e8f0]/70"> {cycle === 'annual' ? '/año' : '/mes'} + IVA</span>
               </p>
-              <ul className="mt-3 space-y-1 text-[11px] text-[#e2e8f0]/70">
+              <ul className="mt-3 space-y-1 text-micro text-[#e2e8f0]/70">
                 {p.features.slice(0, 5).map((f) => (
                   <li key={f} className="flex items-start gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#c5a059] mt-px" /> {f}
                   </li>
                 ))}
               </ul>
-              {blocked && <p className="mt-2 text-[10px] text-red-300">Tienes {usage.branches} sucursales activas: este plan permite {l.branches}.</p>}
+              {blocked && <p className="mt-2 text-micro text-red-300">Tienes {usage.branches} sucursales activas: este plan permite {l.branches}.</p>}
             </button>
           );
         })}
@@ -201,7 +201,7 @@ export default function PlanPanel({ business }: PlanPanelProps) {
         <div className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" id="plan-extra">
           <div className="text-xs">
             <p className="font-semibold">Profesionales adicionales</p>
-            <p className="text-[#e2e8f0]/60 mt-0.5">
+            <p className="text-[#e2e8f0]/70 mt-0.5">
               El plan {PLAN_NAMES[plan]} incluye {limits.professionals}. Cada adicional cuesta ${PROFESSIONAL_ADDON_PRICE}/mes
               {cycle === 'annual' ? ` ($${PROFESSIONAL_ADDON_PRICE * 10}/año)` : ''}.
               {minExtra > 0 && ` Tienes ${usage.professionals} activos: necesitas al menos ${minExtra}.`}
@@ -234,17 +234,17 @@ export default function PlanPanel({ business }: PlanPanelProps) {
       <div className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-5 space-y-3" id="plan-summary">
         <div className="text-xs space-y-1.5">
           <div className="flex justify-between">
-            <span className="text-[#e2e8f0]/60">Plan {PLAN_NAMES[plan]} ({cycle === 'annual' ? 'anual' : 'mensual'})</span>
+            <span className="text-[#e2e8f0]/70">Plan {PLAN_NAMES[plan]} ({cycle === 'annual' ? 'anual' : 'mensual'})</span>
             <span className="font-mono">{money(quote.base)}</span>
           </div>
           {quote.addon > 0 && (
             <div className="flex justify-between">
-              <span className="text-[#e2e8f0]/60">{effectiveExtra} profesional(es) adicional(es)</span>
+              <span className="text-[#e2e8f0]/70">{effectiveExtra} profesional(es) adicional(es)</span>
               <span className="font-mono">{money(quote.addon)}</span>
             </div>
           )}
           <div className="flex justify-between">
-            <span className="text-[#e2e8f0]/60">IVA {taxRate}%</span>
+            <span className="text-[#e2e8f0]/70">IVA {taxRate}%</span>
             <span className="font-mono">{money(taxCents / 100)}</span>
           </div>
           <div className="flex justify-between border-t border-[#2d333b] pt-2 text-sm font-bold">
@@ -252,7 +252,7 @@ export default function PlanPanel({ business }: PlanPanelProps) {
             <span className="font-mono text-[#c5a059]" id="plan-total">{money(totalCents / 100)}</span>
           </div>
         </div>
-        <p className="text-[11px] text-[#e2e8f0]/60">{periodNote}</p>
+        <p className="text-micro text-[#e2e8f0]/70">{periodNote}</p>
 
         {error && <Notice>{error}</Notice>}
 
@@ -268,7 +268,7 @@ export default function PlanPanel({ business }: PlanPanelProps) {
               {paying ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
               {data.mode === 'mock' ? 'Simular pago' : 'Pagar con PayPhone'}
             </button>
-            <p className="text-[10px] text-[#e2e8f0]/50">
+            <p className="text-micro text-[#e2e8f0]/70">
               {data.mode === 'mock'
                 ? 'Modo simulación: no se hace ningún cobro.'
                 : data.mode === 'test'
@@ -296,7 +296,7 @@ export default function PlanPanel({ business }: PlanPanelProps) {
         {data && data.payments.length > 0 ? (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="text-[#e2e8f0]/50 text-left">
+              <thead className="text-[#e2e8f0]/70 text-left">
                 <tr>
                   <th className="py-1.5 pr-3 font-semibold">Fecha</th>
                   <th className="py-1.5 pr-3 font-semibold">Plan</th>
@@ -312,7 +312,7 @@ export default function PlanPanel({ business }: PlanPanelProps) {
                     <td className="py-2 pr-3">
                       {p.plan_name} · {p.cycle === 'annual' ? 'anual' : 'mensual'}
                       {p.extra_professionals > 0 ? ` · +${p.extra_professionals} prof.` : ''}
-                      {p.environment !== 'live' && <span className="ml-1 text-[10px] text-amber-300">({p.environment === 'mock' ? 'simulado' : 'pruebas'})</span>}
+                      {p.environment !== 'live' && <span className="ml-1 text-micro text-amber-300">({p.environment === 'mock' ? 'simulado' : 'pruebas'})</span>}
                     </td>
                     <td className="py-2 pr-3 whitespace-nowrap">
                       {p.status === 'approved' ? `${new Date(p.period_start!).toLocaleDateString('es-EC')} – ${new Date(p.period_end!).toLocaleDateString('es-EC')}` : '—'}
@@ -325,7 +325,7 @@ export default function PlanPanel({ business }: PlanPanelProps) {
             </table>
           </div>
         ) : (
-          <p className="mt-2 text-xs text-[#e2e8f0]/50">Aún no tienes pagos registrados.</p>
+          <p className="mt-2 text-xs text-[#e2e8f0]/70">Aún no tienes pagos registrados.</p>
         )}
       </div>
     </div>

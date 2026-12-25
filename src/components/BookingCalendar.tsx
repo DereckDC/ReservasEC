@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import { db } from '../lib/db';
 import Notice from './Notice';
-import { money, NO_REFUND_NOTICE } from '../lib/format';
+import { money, NO_REFUND_NOTICE, withTax } from '../lib/format';
 import { Branch, Business, Service, Professional, ProfessionalSchedule, Appointment, Profile } from '../types';
 
 /** Avance de la reserva, para la barra de pasos de la página del negocio. */
@@ -262,26 +262,26 @@ export default function BookingCalendar({
           Apartamos tu cita de <strong>{service.name}</strong> el <strong>{prettyDate(selectedDate)}</strong> a las <strong>{selectedSlot}</strong>.
         </p>
         <div className="mt-4 bg-[#0f1115] border border-[#2d333b] rounded-lg p-4 text-left space-y-1.5">
-          <div className="flex justify-between text-xs text-[#e2e8f0]/60">
-            <span>Valor del servicio</span><span className="font-mono">{money(bookedAppointment.price_at_booking)}</span>
+          <div className="flex justify-between text-xs text-[#e2e8f0]/70">
+            <span>Valor del servicio{Number(bookedAppointment.tax_rate_added) > 0 ? ` (con IVA ${Number(bookedAppointment.tax_rate_added)} %)` : ''}</span><span className="font-mono">{money(withTax(bookedAppointment.price_at_booking, bookedAppointment))}</span>
           </div>
           <div className="flex justify-between text-sm font-bold text-[#e2e8f0]">
             <span>{Number(bookedAppointment.amount_due) < Number(bookedAppointment.price_at_booking) ? 'Abono a pagar ahora' : 'Total a pagar ahora'}</span>
-            <span className="font-mono text-[#c5a059]">{money(bookedAppointment.amount_due)}</span>
+            <span className="font-mono text-[#c5a059]">{money(withTax(bookedAppointment.amount_due, bookedAppointment))}</span>
           </div>
           {Number(bookedAppointment.amount_due) < Number(bookedAppointment.price_at_booking) && (
-            <div className="flex justify-between text-xs text-[#e2e8f0]/60">
+            <div className="flex justify-between text-xs text-[#e2e8f0]/70">
               <span>Saldo a pagar en el local (o en línea desde "Mis Reservas")</span>
-              <span className="font-mono">{money(Number(bookedAppointment.price_at_booking) - Number(bookedAppointment.amount_due))}</span>
+              <span className="font-mono">{money(withTax(Number(bookedAppointment.price_at_booking) - Number(bookedAppointment.amount_due), bookedAppointment))}</span>
             </div>
           )}
           {expires && (
-            <p className="text-[10px] text-amber-300/80 pt-1">
+            <p className="text-micro text-amber-300/80 pt-1">
               Tienes hasta las {expires.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })} para pagar; luego el horario se libera.
             </p>
           )}
         </div>
-        <p className="mt-3 text-[11px] text-[#e2e8f0]/60">{NO_REFUND_NOTICE}</p>
+        <p className="mt-3 text-micro text-[#e2e8f0]/70">{NO_REFUND_NOTICE}</p>
         {error && (
           <p className="mt-3 text-xs text-red-400 bg-red-950/20 border border-red-900/40 rounded-lg p-2.5">{error}</p>
         )}
@@ -296,7 +296,7 @@ export default function BookingCalendar({
         </button>
         <button
           onClick={() => { setSuccess(false); onSuccess(); }}
-          className="mt-2 w-full text-[#e2e8f0]/60 hover:text-[#e2e8f0] text-xs py-2"
+          className="mt-2 w-full text-[#e2e8f0]/70 hover:text-[#e2e8f0] text-xs py-2"
         >
           Pagar más tarde desde "Mis Reservas"
         </button>
@@ -311,14 +311,14 @@ export default function BookingCalendar({
           <Check className="w-8 h-8" />
         </div>
         <h3 className="font-display italic font-bold text-2xl text-[#c5a059]">
-          {bookedAppointment?.status === 'pending' ? '¡Cita Solicitada!' : '¡Cita Confirmada!'}
+          {bookedAppointment?.status === 'pending' ? 'Cita solicitada' : 'Cita confirmada'}
         </h3>
         <p className="text-[#e2e8f0]/80 text-sm mt-3 leading-relaxed">
           Se ha agendado tu cita de <strong>{service.name}</strong> para el día <strong>{prettyDate(selectedDate)}</strong> a las <strong>{selectedSlot}</strong>.
           {bookedAppointment?.status === 'pending' && ' El negocio la confirmará en breve.'}
         </p>
-        <p className="text-[#e2e8f0]/60 text-xs mt-2 bg-[#0f1115] border border-[#2d333b] p-3 rounded-lg leading-relaxed">
-          📧 Se ha enviado una notificación automática de confirmación por correo electrónico tanto a ti como al administrador del negocio para su sincronización de calendario.
+        <p className="text-[#e2e8f0]/70 text-xs mt-2 bg-[#0f1115] border border-[#2d333b] p-3 rounded-lg leading-relaxed">
+          Te enviamos los detalles por correo. El día anterior recibirás un recordatorio.
         </p>
         <button
           onClick={() => {
@@ -374,10 +374,10 @@ export default function BookingCalendar({
         {/* Encabezado tipo comprobante */}
         <div className="bg-[#0f1115] border-b border-dashed border-[#2d333b] px-5 py-4 flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <span className="block text-[9px] font-bold uppercase tracking-widest text-[#e2e8f0]/40">Prefactura · resumen de tu reserva</span>
+            <span className="block text-micro font-bold uppercase tracking-widest text-[#e2e8f0]/70">Prefactura · resumen de tu reserva</span>
             <h4 className="font-display italic font-bold text-lg text-[#c5a059] leading-tight truncate">{business.name}</h4>
             {branch && (
-              <span className="block text-[11px] text-[#e2e8f0]/60 truncate">
+              <span className="block text-micro text-[#e2e8f0]/70 truncate">
                 {branch.name} · {branch.address}
               </span>
             )}
@@ -389,20 +389,20 @@ export default function BookingCalendar({
           {/* Cliente y cita */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div className="bg-[#0f1115] border border-[#2d333b] rounded-lg p-3">
-              <span className="block text-[9px] font-bold uppercase tracking-widest text-[#e2e8f0]/40 mb-1">Cliente</span>
+              <span className="block text-micro font-bold uppercase tracking-widest text-[#e2e8f0]/70 mb-1">Cliente</span>
               {currentUser ? (
                 <>
                   <span className="block font-semibold text-[#e2e8f0] truncate">{currentUser.full_name || currentUser.email}</span>
-                  <span className="block text-[#e2e8f0]/50 truncate">{currentUser.email}</span>
+                  <span className="block text-[#e2e8f0]/70 truncate">{currentUser.email}</span>
                 </>
               ) : (
-                <span className="block text-[#e2e8f0]/60">Ingresa para completar la reserva</span>
+                <span className="block text-[#e2e8f0]/70">Ingresa para completar la reserva</span>
               )}
             </div>
             <div className="bg-[#0f1115] border border-[#2d333b] rounded-lg p-3">
-              <span className="block text-[9px] font-bold uppercase tracking-widest text-[#e2e8f0]/40 mb-1">Cita</span>
+              <span className="block text-micro font-bold uppercase tracking-widest text-[#e2e8f0]/70 mb-1">Cita</span>
               <span className="block font-semibold text-[#e2e8f0] first-letter:uppercase">{prettyDate(selectedDate)}</span>
-              <span className="block text-[#e2e8f0]/60">
+              <span className="block text-[#e2e8f0]/70">
                 {selectedSlot} – {endTime(selectedSlot)} · con {selectedProfessional.name}
               </span>
             </div>
@@ -410,7 +410,7 @@ export default function BookingCalendar({
 
           {/* Detalle */}
           <div className="border border-[#2d333b] rounded-lg overflow-hidden">
-            <div className="grid grid-cols-[1fr_auto_auto] gap-3 bg-[#0f1115] px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-[#e2e8f0]/40">
+            <div className="grid grid-cols-[1fr_auto_auto] gap-3 bg-[#0f1115] px-3 py-2 text-micro font-bold uppercase tracking-widest text-[#e2e8f0]/70">
               <span>Detalle</span>
               <span className="text-center">Cant.</span>
               <span className="text-right">Valor</span>
@@ -418,7 +418,7 @@ export default function BookingCalendar({
             <div className="grid grid-cols-[1fr_auto_auto] gap-3 px-3 py-2.5 text-xs items-center">
               <span className="min-w-0">
                 <span className="block font-semibold text-[#e2e8f0] truncate">{service.name}</span>
-                <span className="block text-[10px] text-[#e2e8f0]/50">{service.duration_minutes} min</span>
+                <span className="block text-micro text-[#e2e8f0]/70">{service.duration_minutes} min</span>
               </span>
               <span className="text-center font-mono text-[#e2e8f0]/70">1</span>
               <span className="text-right font-mono text-[#e2e8f0]">{money(price)}</span>
@@ -438,14 +438,14 @@ export default function BookingCalendar({
               </>
             )}
             {paymentMode === 'none' && !isStaffBooking && <Row label="Forma de pago">En el local</Row>}
-            <p className="text-[10px] text-[#e2e8f0]/40 pt-1">
+            <p className="text-micro text-[#e2e8f0]/70 pt-1">
               Valores en USD. Este resumen no es un comprobante tributario; la factura la emite el negocio.
             </p>
           </div>
 
           {/* Notas */}
           <label className="block space-y-1.5">
-            <span className="block text-[10px] font-bold text-[#e2e8f0]/60 uppercase flex items-center gap-1">
+            <span className="block text-micro font-bold text-[#e2e8f0]/70 uppercase flex items-center gap-1">
               <FileText className="w-3 h-3 text-[#c5a059]" />
               Notas para el negocio (opcional)
             </span>
@@ -455,12 +455,12 @@ export default function BookingCalendar({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               maxLength={500}
-              className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+              className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
             />
           </label>
 
           {/* Condiciones */}
-          <ul className="text-[10px] text-[#e2e8f0]/50 space-y-1 list-disc pl-4">
+          <ul className="text-micro text-[#e2e8f0]/70 space-y-1 list-disc pl-4">
             {paymentMode !== 'none' && <li>{NO_REFUND_NOTICE}</li>}
             {business.cancellation_hours != null && business.cancellation_hours > 0 && (
               <li>Puedes cancelar desde "Mis Reservas" hasta {business.cancellation_hours} h antes de la cita.</li>
@@ -524,7 +524,7 @@ export default function BookingCalendar({
             </span>
           )}
           {isStaffBooking && (
-            <span className="block text-[11px] font-semibold text-amber-300">
+            <span className="block text-micro font-semibold text-amber-300">
               Estás reservando como personal del negocio: la cita se registra sin cobro en línea.
             </span>
           )}
@@ -535,7 +535,7 @@ export default function BookingCalendar({
         {professionals.length === 0 ? (
           <Notice>
             <h5 className="text-xs font-bold text-[#e2e8f0]">Servicio no disponible en esta sucursal</h5>
-            <p className="text-[11px] text-[#e2e8f0]/70 mt-0.5">Ningún profesional atiende este servicio aquí. Elige otro servicio u otra sucursal, o escribe al negocio.</p>
+            <p className="text-micro text-[#e2e8f0]/70 mt-0.5">Ningún profesional atiende este servicio aquí. Elige otro servicio u otra sucursal, o escribe al negocio.</p>
           </Notice>
         ) : (
           <>
@@ -573,7 +573,7 @@ export default function BookingCalendar({
                       <span className="min-w-0">
                         <span className="block text-xs font-bold leading-tight truncate max-w-[150px]">{prof.name}</span>
                         {prof.specialty && (
-                          <span className={`block text-[10px] leading-tight truncate max-w-[150px] ${active ? 'text-[#0f1115]/70' : 'text-[#e2e8f0]/50'}`}>{prof.specialty}</span>
+                          <span className={`block text-micro leading-tight truncate max-w-[150px] ${active ? 'text-[#0f1115]/70' : 'text-[#e2e8f0]/70'}`}>{prof.specialty}</span>
                         )}
                       </span>
                     </button>
@@ -601,7 +601,7 @@ export default function BookingCalendar({
             <div className="bg-[#0f1115] border border-[#2d333b] rounded-xl p-3">
               <div className="grid grid-cols-7 gap-1 text-center mb-1">
                 {weekDays.map((day) => (
-                  <span key={day} className="text-[10px] font-bold text-[#e2e8f0]/40 uppercase py-1">{day}</span>
+                  <span key={day} className="text-micro font-bold text-[#e2e8f0]/70 uppercase py-1">{day}</span>
                 ))}
               </div>
 
@@ -644,7 +644,7 @@ export default function BookingCalendar({
                         !isCurrentMonth
                           ? 'text-[#e2e8f0]/20'
                           : !isEnabled
-                          ? 'text-[#e2e8f0]/25 bg-transparent cursor-not-allowed'
+                          ? 'text-[#e2e8f0]/35 bg-transparent cursor-not-allowed'
                           : isSelected
                           ? 'bg-[#c5a059] text-[#0f1115] font-bold shadow-md'
                           : 'bg-[#1c2128] border border-[#2d333b] text-[#e2e8f0] hover:bg-white/5'
@@ -666,11 +666,11 @@ export default function BookingCalendar({
                   Hora{selectedDate && <span className="normal-case tracking-normal font-semibold text-[#c5a059]"> · {prettyDate(selectedDate)}</span>}
                 </StepLabel>
                 {!selectedProfessional ? (
-                  <div className="flex items-center justify-center h-32 md:h-[calc(100%-1.75rem)] border border-dashed border-[#2d333b] rounded-xl text-xs text-[#e2e8f0]/40 text-center p-4">
+                  <div className="flex items-center justify-center h-32 md:h-[calc(100%-1.75rem)] border border-dashed border-[#2d333b] rounded-xl text-xs text-[#e2e8f0]/70 text-center p-4">
                     Elige primero un profesional
                   </div>
                 ) : !selectedDate ? (
-                  <div className="flex items-center justify-center h-32 md:h-[calc(100%-1.75rem)] border border-dashed border-[#2d333b] rounded-xl text-xs text-[#e2e8f0]/40 text-center p-4">
+                  <div className="flex items-center justify-center h-32 md:h-[calc(100%-1.75rem)] border border-dashed border-[#2d333b] rounded-xl text-xs text-[#e2e8f0]/70 text-center p-4">
                     Elige un día marcado con punto dorado
                   </div>
                 ) : loading && !availableSlots.length ? (
@@ -681,7 +681,7 @@ export default function BookingCalendar({
                   <div className="flex flex-col items-center justify-center gap-1.5 h-32 border border-[#2d333b] rounded-xl bg-[#0f1115] text-center p-4">
                     <AlertCircle className="w-5 h-5 text-red-400" />
                     <span className="text-xs font-bold text-[#e2e8f0]">No quedan horas este día</span>
-                    <span className="text-[11px] text-[#e2e8f0]/50">Elige otro día en el calendario</span>
+                    <span className="text-micro text-[#e2e8f0]/70">Elige otro día en el calendario</span>
                   </div>
                 ) : (
                   <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 md:max-h-[320px] md:overflow-y-auto md:pr-1" id="available-slots" role="radiogroup" aria-label="Horas disponibles">
@@ -726,7 +726,7 @@ export default function BookingCalendar({
             <span className="block text-xs font-semibold text-[#e2e8f0] first-letter:uppercase truncate">
               {prettyDate(selectedDate)} · {selectedSlot}
             </span>
-            <span className="block text-[11px] text-[#e2e8f0]/60 truncate">
+            <span className="block text-micro text-[#e2e8f0]/70 truncate">
               {selectedProfessional?.name} · <span className="font-mono text-[#c5a059]">{money(price)}</span>
             </span>
           </div>

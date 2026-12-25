@@ -19,7 +19,7 @@ const ENV_LABELS: Record<PaymentEnvironment, string> = {
 };
 
 const PAYMENT_STATUS: Record<Payment['status'], { label: string; cls: string }> = {
-  created: { label: 'Iniciado', cls: 'text-[#e2e8f0]/60 border-[#2d333b]' },
+  created: { label: 'Iniciado', cls: 'text-[#e2e8f0]/70 border-[#2d333b]' },
   approved: { label: 'Aprobado', cls: 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10' },
   canceled: { label: 'Cancelado', cls: 'text-red-300 border-red-500/30 bg-red-500/10' },
   failed: { label: 'Fallido', cls: 'text-red-300 border-red-500/30 bg-red-500/10' },
@@ -132,7 +132,7 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
           <div className="flex items-start justify-between gap-4">
             <div>
               <h3 className="text-sm font-bold flex items-center gap-2"><CreditCard className="w-4 h-4 text-[#c5a059]" /> Pagos en línea con PayPhone</h3>
-              <p className="text-[11px] text-[#e2e8f0]/50 mt-1">
+              <p className="text-micro text-[#e2e8f0]/70 mt-1">
                 Cobra abonos o el total al momento de reservar. Reduce inasistencias y asegura tus ingresos.
               </p>
             </div>
@@ -149,8 +149,8 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">Ambiente</label>
-              <select
+              <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70">Ambiente</label>
+              <select aria-label="Ambiente"
                 value={settings.environment}
                 onChange={(e) => setSettings({ ...settings, environment: e.target.value as PaymentEnvironment })}
                 className={inputClass}
@@ -161,8 +161,8 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">Store ID (opcional)</label>
-              <input
+              <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70">Store ID (opcional)</label>
+              <input aria-label="Store ID (opcional)"
                 value={settings.store_id}
                 onChange={(e) => setSettings({ ...settings, store_id: e.target.value })}
                 placeholder="De PayPhone Developer › Credenciales"
@@ -171,10 +171,10 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
               />
             </div>
             <div className="space-y-1.5 md:col-span-2">
-              <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60 flex items-center gap-1">
+              <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70 flex items-center gap-1">
                 <KeyRound className="w-3 h-3" /> Token de PayPhone
               </label>
-              <input
+              <input aria-label="Token de PayPhone"
                 type="password"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
@@ -183,7 +183,7 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
                 disabled={settings.environment === 'mock'}
                 autoComplete="off"
               />
-              <p className="text-[10px] text-[#e2e8f0]/40">
+              <p className="text-micro text-[#e2e8f0]/70">
                 El token se cifra en el servidor (AES-256) y nunca vuelve al navegador. En PayPhone Developer registra este dominio web
                 y la URL de respuesta: <span className="font-mono text-[#c5a059]">{settings.response_url}</span>
               </p>
@@ -192,14 +192,14 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
               )}
             </div>
             <div className="space-y-1.5">
-              <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">Tarifa de IVA (%)</label>
-              <input
+              <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70">Tarifa de IVA (%)</label>
+              <input aria-label="Tarifa de IVA (%)"
                 type="number" min={0} max={100} step="0.01"
                 value={settings.tax_rate}
                 onChange={(e) => setSettings({ ...settings, tax_rate: Number(e.target.value) })}
                 className={inputClass}
               />
-              <label className="flex items-center gap-2 text-[11px] text-[#e2e8f0]/70 mt-1">
+              <label className="flex items-center gap-2 text-micro text-[#e2e8f0]/70 mt-1">
                 <input
                   type="checkbox"
                   checked={settings.prices_include_tax}
@@ -210,14 +210,14 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
               </label>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">Tiempo para pagar (minutos)</label>
-              <input
+              <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70">Tiempo para pagar (minutos)</label>
+              <input aria-label="Tiempo para pagar (minutos)"
                 type="number" min={5} max={60}
                 value={settings.payment_window_minutes}
                 onChange={(e) => setSettings({ ...settings, payment_window_minutes: Number(e.target.value) })}
                 className={inputClass}
               />
-              <p className="text-[10px] text-[#e2e8f0]/40">Si el cliente no paga en este tiempo, el horario se libera.</p>
+              <p className="text-micro text-[#e2e8f0]/70">Si el cliente no paga en este tiempo, el horario se libera.</p>
             </div>
           </div>
 
@@ -225,7 +225,7 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
             <a
               href="https://docs.payphone.app/boton-de-pago-por-redireccion"
               target="_blank" rel="noreferrer"
-              className="text-[11px] text-[#c5a059] hover:underline flex items-center gap-1"
+              className="text-micro text-[#c5a059] hover:underline flex items-center gap-1"
             >
               Guía de PayPhone <ExternalLink className="w-3 h-3" />
             </a>
@@ -242,8 +242,8 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
 
       <section className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-5">
         <h3 className="text-sm font-bold flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#c5a059]" /> Cobro por servicio</h3>
-        <p className="text-[11px] text-[#e2e8f0]/50 mt-1">Elige qué servicios se pagan en línea al reservar.</p>
-        <ul className="mt-2 text-[10px] text-[#e2e8f0]/50 space-y-0.5 list-disc pl-4">
+        <p className="text-micro text-[#e2e8f0]/70 mt-1">Elige qué servicios se pagan en línea al reservar.</p>
+        <ul className="mt-2 text-micro text-[#e2e8f0]/70 space-y-0.5 list-disc pl-4">
           <li><strong className="text-[#e2e8f0]/70">Abono:</strong> el cliente paga un porcentaje (por defecto 50 %) y el saldo se cobra en el local o lo paga en línea desde "Mis reservas". En Agenda verás el saldo pendiente y podrás marcarlo como pagado.</li>
           <li>Al cliente se le informa antes de pagar que solo tiene reembolso si cancela dentro de las 24 h siguientes a su pago; después, el pago o abono no se devuelve. Para reembolsar usa "Reembolsar" en el historial (el mismo día del pago) o anúlalo desde PayPhone Business.</li>
         </ul>
@@ -252,10 +252,10 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
             <div key={s.id} className="py-3 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
               <div className="min-w-0">
                 <span className="text-xs font-semibold block truncate">{s.name}</span>
-                <span className="text-[10px] text-[#e2e8f0]/50 font-mono">{money(s.price)} · {s.duration_minutes} min</span>
+                <span className="text-micro text-[#e2e8f0]/70 font-mono">{money(s.price)} · {s.duration_minutes} min</span>
               </div>
               <div className="flex items-center gap-2">
-                <select
+                <select aria-label={`Cobro en línea de ${s.name}`}
                   value={s.payment_mode || 'none'}
                   onChange={(e) => updateServiceMode(s, e.target.value as Service['payment_mode'])}
                   className="text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg px-2 py-1.5"
@@ -273,24 +273,24 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
                       className="w-16 text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg px-2 py-1.5"
                       aria-label={`Porcentaje de abono para ${s.name}`}
                     />
-                    <span className="text-[10px] text-[#e2e8f0]/50">%</span>
+                    <span className="text-micro text-[#e2e8f0]/70">%</span>
                   </div>
                 )}
               </div>
             </div>
           ))}
-          {services.length === 0 && <p className="text-xs text-[#e2e8f0]/40 py-3">Primero crea servicios.</p>}
+          {services.length === 0 && <p className="text-xs text-[#e2e8f0]/70 py-3">Primero crea servicios.</p>}
         </div>
       </section>
 
       <section className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-5">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold">Historial de pagos</h3>
-          <button onClick={load} className="text-[11px] text-[#c5a059] hover:underline">Actualizar</button>
+          <button onClick={load} className="text-micro text-[#c5a059] hover:underline">Actualizar</button>
         </div>
         <div className="overflow-x-auto mt-3">
           <table className="w-full text-xs text-left">
-            <thead className="text-[10px] uppercase tracking-wider text-[#e2e8f0]/50">
+            <thead className="text-micro uppercase tracking-wider text-[#e2e8f0]/70">
               <tr>
                 <th className="py-2 pr-3">Fecha</th>
                 <th className="py-2 pr-3">Cliente</th>
@@ -307,22 +307,22 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
                   <td className="py-2 pr-3">{p.appointment?.client?.full_name || '—'}</td>
                   <td className="py-2 pr-3">
                     {p.appointment?.service?.name || '—'}
-                    {p.appointment && <span className="block text-[10px] text-[#e2e8f0]/50 font-mono">{p.appointment.appointment_date} {String(p.appointment.start_time).slice(0, 5)}</span>}
+                    {p.appointment && <span className="block text-micro text-[#e2e8f0]/70 font-mono">{p.appointment.appointment_date} {String(p.appointment.start_time).slice(0, 5)}</span>}
                   </td>
                   <td className="py-2 pr-3 text-right font-mono">
                     {money(p.amount_cents / 100)}
-                    <span className="block text-[10px] text-[#e2e8f0]/40">{p.kind === 'deposit' ? 'abono' : p.kind === 'balance' ? 'saldo' : 'total'}{p.environment !== 'live' ? ` · ${p.environment === 'mock' ? 'simulado' : 'prueba'}` : ''}</span>
+                    <span className="block text-micro text-[#e2e8f0]/70">{p.kind === 'deposit' ? 'abono' : p.kind === 'balance' ? 'saldo' : 'total'}{p.environment !== 'live' ? ` · ${p.environment === 'mock' ? 'simulado' : 'prueba'}` : ''}</span>
                   </td>
                   <td className="py-2 pr-3">
-                    <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${PAYMENT_STATUS[p.status].cls}`}>{PAYMENT_STATUS[p.status].label}</span>
-                    {p.notes && <span className="block text-[10px] text-amber-300 mt-1 max-w-[200px]">{p.notes}</span>}
+                    <span className={`px-2 py-0.5 rounded-full border text-micro font-bold ${PAYMENT_STATUS[p.status].cls}`}>{PAYMENT_STATUS[p.status].label}</span>
+                    {p.notes && <span className="block text-micro text-amber-300 mt-1 max-w-[200px]">{p.notes}</span>}
                   </td>
                   <td className="py-2 text-right">
                     {p.status === 'approved' && (
                       <button
                         onClick={() => setRefundTarget(p)}
                         disabled={refundingId === p.id}
-                        className="inline-flex items-center gap-1 text-[11px] text-red-300 hover:text-red-200"
+                        className="inline-flex items-center gap-1 text-micro text-red-300 hover:text-red-200"
                       >
                         <RotateCcw className="w-3 h-3" /> {refundingId === p.id ? '…' : 'Reembolsar'}
                       </button>
@@ -331,7 +331,7 @@ export default function PaymentSettingsPanel({ businessId, services, onServicesC
                 </tr>
               ))}
               {payments.length === 0 && (
-                <tr><td colSpan={6} className="py-4 text-[#e2e8f0]/40">Aún no hay pagos registrados.</td></tr>
+                <tr><td colSpan={6} className="py-4 text-[#e2e8f0]/70">Aún no hay pagos registrados.</td></tr>
               )}
             </tbody>
           </table>

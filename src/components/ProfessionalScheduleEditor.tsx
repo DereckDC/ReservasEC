@@ -116,7 +116,7 @@ export default function ProfessionalScheduleEditor({ branches, value, onChange, 
         {single ? 'Horario de atención' : 'Horario por sucursal'}
       </label>
       {!single && (
-        <p className="text-[10px] text-[#e2e8f0]/50">
+        <p className="text-micro text-[#e2e8f0]/70">
           Activa las sucursales donde atiende. Cada día de la semana solo puede asignarse a una sucursal.
         </p>
       )}
@@ -133,7 +133,7 @@ export default function ProfessionalScheduleEditor({ branches, value, onChange, 
                 <span className="flex items-center gap-1.5 text-xs font-bold text-[#e2e8f0]">
                   <MapPin className="w-3.5 h-3.5 text-[#c5a059]" /> {branch.name}
                 </span>
-                <span className="flex items-center gap-2 text-[11px] text-[#e2e8f0]/70">
+                <span className="flex items-center gap-2 text-micro text-[#e2e8f0]/70">
                   Atiende aquí
                   <input
                     type="checkbox"
@@ -162,10 +162,10 @@ export default function ProfessionalScheduleEditor({ branches, value, onChange, 
                             days: selected ? block.days.filter((d) => d !== day.value) : [...block.days, day.value].sort(),
                           })
                         }
-                        className={`text-[10px] font-semibold py-1.5 px-2.5 rounded-full border transition-all disabled:opacity-30 disabled:cursor-not-allowed ${
+                        className={`text-micro font-semibold py-1.5 px-2.5 rounded-full border transition-all disabled:opacity-30 disabled:cursor-not-allowed ${
                           selected
                             ? 'bg-[#c5a059] border-[#c5a059] text-[#0f1115]'
-                            : 'bg-[#0f1115] border-[#2d333b] text-[#e2e8f0]/60 hover:bg-white/5'
+                            : 'bg-[#0f1115] border-[#2d333b] text-[#e2e8f0]/70 hover:bg-white/5'
                         }`}
                       >
                         {day.label}
@@ -175,19 +175,19 @@ export default function ProfessionalScheduleEditor({ branches, value, onChange, 
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <label className="space-y-1">
-                    <span className="block text-[10px] text-[#e2e8f0]/50">Entrada</span>
+                    <span className="block text-micro text-[#e2e8f0]/70">Entrada</span>
                     <input type="time" value={block.start} disabled={!editable} onChange={(e) => update(block.branchId, { start: e.target.value })} className={inputClass} />
                   </label>
                   <label className="space-y-1">
-                    <span className="block text-[10px] text-[#e2e8f0]/50">Salida</span>
+                    <span className="block text-micro text-[#e2e8f0]/70">Salida</span>
                     <input type="time" value={block.end} disabled={!editable} onChange={(e) => update(block.branchId, { end: e.target.value })} className={inputClass} />
                   </label>
                   <label className="space-y-1">
-                    <span className="block text-[10px] text-[#e2e8f0]/50">Descanso desde</span>
+                    <span className="block text-micro text-[#e2e8f0]/70">Descanso desde</span>
                     <input type="time" value={block.breakStart} disabled={!editable} onChange={(e) => update(block.branchId, { breakStart: e.target.value })} className={inputClass} />
                   </label>
                   <label className="space-y-1">
-                    <span className="block text-[10px] text-[#e2e8f0]/50">Descanso hasta</span>
+                    <span className="block text-micro text-[#e2e8f0]/70">Descanso hasta</span>
                     <input type="time" value={block.breakEnd} disabled={!editable} onChange={(e) => update(block.branchId, { breakEnd: e.target.value })} className={inputClass} />
                   </label>
                 </div>

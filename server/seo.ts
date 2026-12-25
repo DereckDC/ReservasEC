@@ -7,11 +7,12 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Router, type Request, type Response } from 'express';
 import { DEFAULT_OG_IMAGE, FAQS, HOME_SEO, LANDING_SEO, PLANS } from '../src/content/landing.js';
+import { LEGAL_DOCUMENTS, type LegalDocument } from '../src/content/legal.js';
 import { env } from './env.js';
 import { escapeHtml } from './lib/email.js';
 
 const SITE_NAME = 'ReservasEC';
-const PRIVATE_ROUTES = ['admin', 'superadmin', 'my-appointments'];
+const PRIVATE_ROUTES = ['admin', 'superadmin', 'my-appointments', 'restablecer', 'plan/respuesta'];
 const DAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 let anonClient: SupabaseClient | null = null;
@@ -38,7 +39,7 @@ interface PublicBusiness {
   address: string;
   google_maps_url: string | null;
   created_at: string;
-  services: { id: string; name: string; description: string; price: number; duration_minutes: number }[];
+  services: { id: string; name: string; description: string; price: number; duration_minutes: number; is_active?: boolean }[];
   professionals: {
     name: string;
     is_active: boolean;
@@ -76,7 +77,7 @@ async function getBusiness(slug: string): Promise<PublicBusiness | null> {
     const { data } = await client
       .from('businesses')
       .select(`id, name, slug, description, category, logo_url, cover_url, gallery_urls, phone, email, address, google_maps_url, created_at,
-        services(id, name, description, price, duration_minutes),
+        services(*),
         professionals(name, is_active, professional_schedules(branch_id, weekday, start_time, end_time)),
         branches(id, name, slug, address, phone, google_maps_url, cover_url, is_main, is_active),
         reviews(rating)`)
@@ -256,7 +257,7 @@ function businessPage(b: PublicBusiness, branch?: PublicBranch): PageSeo {
   const displayName = branch && multi ? `${b.name} – ${branch.name}` : b.name;
   const address = main?.address || b.address;
   const phone = main?.phone || b.phone;
-  const services = [...(b.services || [])].sort((x, y) => Number(x.price) - Number(y.price));
+  const services = (b.services || []).filter((s) => s.is_active !== false).sort((x, y) => Number(x.price) - Number(y.price));
   const prices = services.map((s) => Number(s.price)).filter((p) => p > 0);
   const reviews = b.reviews || [];
   const avg = reviews.length ? reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length : 0;
@@ -348,6 +349,30 @@ function businessPage(b: PublicBusiness, branch?: PublicBranch): PageSeo {
   };
 }
 
+function legalPage(doc: LegalDocument): PageSeo {
+  return {
+    status: 200,
+    title: `${doc.title} | ${SITE_NAME}`,
+    description: doc.description,
+    canonical: absolute(doc.path),
+    robots: 'index,follow',
+    image: DEFAULT_OG_IMAGE,
+    imageAlt: SITE_NAME,
+    ogType: 'website',
+    structuredData: [],
+    body:
+      `<h1>${escapeHtml(doc.title)}</h1><p>${escapeHtml(doc.intro)}</p>` +
+      doc.sections
+        .map(
+          (s) =>
+            `<h2>${escapeHtml(s.title)}</h2>` +
+            (s.items ? `<ul>${s.items.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>` : '') +
+            (s.paragraphs || []).map((p) => `<p>${escapeHtml(p)}</p>`).join(''),
+        )
+        .join(''),
+  };
+}
+
 function privatePage(path: string): PageSeo {
   return {
     status: 200,
@@ -377,6 +402,7 @@ export async function resolvePageSeo(rawPath: string): Promise<PageSeo> {
   const key = path.slice(1);
   if (key === '' || key === 'catalog') return homePage();
   if (key === 'negocios' || key === 'para-negocios') return landingPage(path);
+  if (Object.hasOwn(LEGAL_DOCUMENTS, key)) return legalPage(LEGAL_DOCUMENTS[key]);
   if (PRIVATE_ROUTES.includes(key) || key.startsWith('pago/')) return privatePage(path);
   const segments = key.split('/');
   if (segments.length > 2) return notFoundPage(path);
@@ -444,6 +470,7 @@ export function robotsTxt(): string {
     'Disallow: /superadmin',
     'Disallow: /my-appointments',
     'Disallow: /pago/',
+    'Disallow: /restablecer',
     'Disallow: /api/',
     '',
     `Sitemap: ${env.appUrl}/sitemap.xml`,
@@ -464,6 +491,7 @@ export async function sitemapXml(): Promise<string> {
     [
       url(absolute('/'), today, '1.0'),
       url(absolute('/negocios'), today, '0.9'),
+      ...Object.values(LEGAL_DOCUMENTS).map((doc) => url(absolute(doc.path), today, '0.3')),
       ...businesses.flatMap((b) => {
         const lastmod = String(b.created_at).slice(0, 10);
         const branchSlugs = (b.branches || []).filter((br) => br.is_active).map((br) => br.slug);

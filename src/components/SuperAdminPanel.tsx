@@ -8,6 +8,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, 
   PieChart, Pie, Cell 
 } from 'recharts';
+import { askConfirm, showNotice } from '../lib/dialogs';
 import { db } from '../lib/db';
 import { fileToBase64Optimized } from '../lib/imageUtils';
 import { Profile, Category, Business, UserRole, Appointment, Service } from '../types';
@@ -144,7 +145,7 @@ export default function SuperAdminPanel({
   // Cambiar rol de usuario (RPC admin_set_user_role: gestiona membresías por negocio)
   const handleChangeRole = async (userId: string, role: UserRole, businessId?: string) => {
     if ((role === 'admin' || role === 'professional') && !businessId) {
-      alert('Selecciona primero el negocio al que pertenecerá este usuario.');
+      showNotice('Selecciona primero el negocio al que pertenecerá este usuario.', 'info');
       return;
     }
     try {
@@ -152,7 +153,7 @@ export default function SuperAdminPanel({
       await loadAllData();
     } catch (err: any) {
       console.error('Error al actualizar rol de usuario:', err);
-      alert('No se pudo actualizar el rol: ' + (err.message || err));
+      showNotice('No se pudo actualizar el rol: ' + (err.message || err), 'error');
     }
   };
 
@@ -185,14 +186,15 @@ export default function SuperAdminPanel({
   };
 
   const handleDeleteCategory = async (id: string) => {
-    if (!confirm('¿Estás seguro de eliminar esta categoría de servicios?')) return;
+    const ok = await askConfirm({ title: '¿Eliminar esta categoría?', message: 'No se puede deshacer.', confirmLabel: 'Eliminar categoría', tone: 'danger' });
+    if (!ok) return;
     try {
       await db.deleteCategory(id);
       await loadAllData();
-      alert('Categoría de servicios eliminada correctamente.');
+      showNotice('Categoría de servicios eliminada correctamente.', 'success');
     } catch (err: any) {
       console.error('Error al eliminar categoría:', err);
-      alert('Error al eliminar categoría: ' + (err.message || err));
+      showNotice('Error al eliminar categoría: ' + (err.message || err), 'error');
     }
   };
 
@@ -205,10 +207,10 @@ export default function SuperAdminPanel({
       if (editingBizId) {
         await db.updateBusiness(editingBizId, newBiz);
         setEditingBizId(null);
-        alert('¡Empresa / Negocio Actualizado con Éxito!');
+        showNotice('Negocio actualizado.', 'success');
       } else {
         await db.createBusiness(newBiz);
-        alert('¡Nueva Empresa / Negocio Creado con Éxito!');
+        showNotice('Negocio creado.', 'success');
       }
 
        setNewBiz({
@@ -226,7 +228,7 @@ export default function SuperAdminPanel({
       });
       await loadAllData();
     } catch (err: any) {
-      alert('Error al procesar negocio: ' + err.message);
+      showNotice('Error al procesar negocio: ' + err.message, 'error');
     }
   };
 
@@ -235,7 +237,7 @@ export default function SuperAdminPanel({
       {/* Cabecera */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-5 mb-6 gap-4">
         <div>
-          <h1 className="font-display italic font-bold text-3xl text-[#c5a059] tracking-tight">
+          <h1 className="font-display italic font-bold text-3xl text-[#7d5f1f] tracking-tight">
             Consola de Súper Administración
           </h1>
           <p className="text-slate-600 text-sm mt-1">Modifica roles de usuarios, crea categorías del ecosistema y añade nuevas empresas al catálogo.</p>
@@ -314,8 +316,8 @@ export default function SuperAdminPanel({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
                   {/* Selector de Empresa */}
                   <div className="space-y-1.5">
-                    <label className="block text-[10px] font-bold text-[#e2e8f0]/60 uppercase tracking-wider">Filtrar por Empresa</label>
-                    <select
+                    <label className="block text-micro font-bold text-[#e2e8f0]/70 uppercase tracking-wider">Filtrar por Empresa</label>
+                    <select aria-label="Filtrar por Empresa"
                       value={selectedBusinessId}
                       onChange={(e) => setSelectedBusinessId(e.target.value)}
                       className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-1 focus:ring-[#c5a059] focus:outline-none"
@@ -329,8 +331,8 @@ export default function SuperAdminPanel({
 
                   {/* Fecha de Inicio */}
                   <div className="space-y-1.5">
-                    <label className="block text-[10px] font-bold text-[#e2e8f0]/60 uppercase tracking-wider">Fecha de Inicio</label>
-                    <input
+                    <label className="block text-micro font-bold text-[#e2e8f0]/70 uppercase tracking-wider">Fecha de Inicio</label>
+                    <input aria-label="Fecha de Inicio"
                       type="date"
                       value={startDate}
                       onChange={(e) => setStartDate(e.target.value)}
@@ -340,8 +342,8 @@ export default function SuperAdminPanel({
 
                   {/* Fecha de Fin */}
                   <div className="space-y-1.5">
-                    <label className="block text-[10px] font-bold text-[#e2e8f0]/60 uppercase tracking-wider">Fecha de Fin</label>
-                    <input
+                    <label className="block text-micro font-bold text-[#e2e8f0]/70 uppercase tracking-wider">Fecha de Fin</label>
+                    <input aria-label="Fecha de Fin"
                       type="date"
                       value={endDate}
                       onChange={(e) => setEndDate(e.target.value)}
@@ -359,7 +361,7 @@ export default function SuperAdminPanel({
                         setStartDate('');
                         setEndDate('');
                       }}
-                      className="bg-[#0f1115] border border-[#2d333b] text-xs hover:bg-white/5 font-bold px-4 py-2.5 rounded-lg flex items-center gap-1.5 text-[#e2e8f0]/60 cursor-pointer"
+                      className="bg-[#0f1115] border border-[#2d333b] text-xs hover:bg-white/5 font-bold px-4 py-2.5 rounded-lg flex items-center gap-1.5 text-[#e2e8f0]/70 cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                       <span>Limpiar Filtros</span>
@@ -380,7 +382,7 @@ export default function SuperAdminPanel({
                 {/* Ingresos Totales */}
                 <div className="bg-[#1c2128] border border-[#2d333b] p-5 rounded-xl shadow-lg flex items-center justify-between">
                   <div className="space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-[#e2e8f0]/40 tracking-wider block">Ingresos Estimados</span>
+                    <span className="text-micro uppercase font-bold text-[#e2e8f0]/70 tracking-wider block">Ingresos Estimados</span>
                     <span className="font-mono font-bold text-xl sm:text-2xl text-[#c5a059]">${totalEstRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                   <div className="w-10 h-10 rounded-full bg-[#c5a059]/10 flex items-center justify-center text-[#c5a059] shrink-0">
@@ -391,7 +393,7 @@ export default function SuperAdminPanel({
                 {/* Citas Totales */}
                 <div className="bg-[#1c2128] border border-[#2d333b] p-5 rounded-xl shadow-lg flex items-center justify-between">
                   <div className="space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-[#e2e8f0]/40 tracking-wider block">Volumen de Citas</span>
+                    <span className="text-micro uppercase font-bold text-[#e2e8f0]/70 tracking-wider block">Volumen de Citas</span>
                     <span className="font-mono font-bold text-xl sm:text-2xl text-[#e2e8f0]">{totalCount}</span>
                   </div>
                   <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center text-blue-400 shrink-0">
@@ -402,7 +404,7 @@ export default function SuperAdminPanel({
                 {/* Ocupación Efectiva */}
                 <div className="bg-[#1c2128] border border-[#2d333b] p-5 rounded-xl shadow-lg flex items-center justify-between">
                   <div className="space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-[#e2e8f0]/40 tracking-wider block">Reservas Confirmadas</span>
+                    <span className="text-micro uppercase font-bold text-[#e2e8f0]/70 tracking-wider block">Reservas Confirmadas</span>
                     <span className="font-mono font-bold text-xl sm:text-2xl text-emerald-400">{occupancyRate}%</span>
                   </div>
                   <div className="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-400 shrink-0">
@@ -413,7 +415,7 @@ export default function SuperAdminPanel({
                 {/* Cancelaciones */}
                 <div className="bg-[#1c2128] border border-[#2d333b] p-5 rounded-xl shadow-lg flex items-center justify-between">
                   <div className="space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-[#e2e8f0]/40 tracking-wider block">Tasa Cancelación</span>
+                    <span className="text-micro uppercase font-bold text-[#e2e8f0]/70 tracking-wider block">Tasa Cancelación</span>
                     <span className="font-mono font-bold text-xl sm:text-2xl text-red-400">{cancelRate}%</span>
                   </div>
                   <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center text-red-400 shrink-0">
@@ -433,7 +435,7 @@ export default function SuperAdminPanel({
 
                   {businessChartData.length === 0 ? (
                     <div className="h-64 flex items-center justify-center border border-dashed border-[#2d333b] rounded-lg">
-                      <span className="text-xs text-[#e2e8f0]/40">Sin datos operacionales</span>
+                      <span className="text-xs text-[#e2e8f0]/70">Sin datos operacionales</span>
                     </div>
                   ) : (
                     <div className="h-72">
@@ -461,7 +463,7 @@ export default function SuperAdminPanel({
 
                   {statusChartData.length === 0 ? (
                     <div className="h-64 flex items-center justify-center border border-dashed border-[#2d333b] rounded-lg">
-                      <span className="text-xs text-[#e2e8f0]/40">Sin reservas registradas</span>
+                      <span className="text-xs text-[#e2e8f0]/70">Sin reservas registradas</span>
                     </div>
                   ) : (
                     <div className="h-72 flex flex-col items-center justify-center">
@@ -512,13 +514,13 @@ export default function SuperAdminPanel({
           <div className="bg-[#1c2128] border border-[#2d333b] rounded-xl shadow-xl overflow-hidden animate-in fade-in duration-200">
             <div className="p-5 border-b border-[#2d333b] bg-[#0f1115]">
               <h3 className="font-display italic font-bold text-base text-[#c5a059]">Privilegios y Roles Operacionales</h3>
-              <p className="text-xs text-[#e2e8f0]/60 mt-1">Cambia los roles de usuarios entre Cliente, Admin (asociado a un negocio específico) o Súper Administrador Global.</p>
+              <p className="text-xs text-[#e2e8f0]/70 mt-1">Cambia los roles de usuarios entre Cliente, Admin (asociado a un negocio específico) o Súper Administrador Global.</p>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#0f1115]/50 text-[10px] font-bold text-[#e2e8f0]/40 uppercase border-b border-[#2d333b]">
+                  <tr className="bg-[#0f1115]/50 text-micro font-bold text-[#e2e8f0]/70 uppercase border-b border-[#2d333b]">
                     <th className="p-4">Usuario</th>
                     <th className="p-4">Correo</th>
                     <th className="p-4">Rol Asignado</th>
@@ -530,9 +532,9 @@ export default function SuperAdminPanel({
                   {users.map((u) => (
                     <tr key={u.id} className="hover:bg-white/5 transition-colors">
                       <td className="p-4 font-bold text-[#e2e8f0]">{u.full_name}</td>
-                      <td className="p-4 font-mono text-[#e2e8f0]/40">{u.email}</td>
+                      <td className="p-4 font-mono text-[#e2e8f0]/70">{u.email}</td>
                       <td className="p-4">
-                        <span className={`px-2.5 py-1 rounded-full text-[9px] font-bold inline-block border ${
+                        <span className={`px-2.5 py-1 rounded-full text-micro font-bold inline-block border ${
                           u.role === 'superadmin'
                             ? 'bg-purple-500/10 text-purple-400 border border-purple-500/20'
                             : u.role === 'admin'
@@ -550,7 +552,7 @@ export default function SuperAdminPanel({
                             {businesses.find(b => b.id === u.business_id)?.name || 'Negocio No Encontrado'}
                           </span>
                         ) : (
-                          <span className="text-[#e2e8f0]/40">N/A (Cliente o Global)</span>
+                          <span className="text-[#e2e8f0]/70">N/A (Cliente o Global)</span>
                         )}
                       </td>
                       <td className="p-4 text-right">
@@ -614,29 +616,29 @@ export default function SuperAdminPanel({
             <form onSubmit={handleCreateCategory} className="bg-[#1c2128] p-5 rounded-xl border border-[#2d333b] shadow-xl space-y-4">
               <div>
                 <h4 className="font-display italic font-bold text-sm text-[#c5a059]">Crear Categoría Global</h4>
-                <p className="text-xs text-[#e2e8f0]/60 mt-0.5 font-sans">Permite organizar los servicios de todas las empresas afiliadas.</p>
+                <p className="text-xs text-[#e2e8f0]/70 mt-0.5 font-sans">Permite organizar los servicios de todas las empresas afiliadas.</p>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Nombre</label>
-                <input
+                <input aria-label="Nombre"
                   type="text"
                   required
                   placeholder="Ej. Barberías, Estética..."
                   value={newCatName}
                   onChange={(e) => setNewCatName(e.target.value)}
-                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Descripción</label>
-                <textarea
+                <textarea aria-label="Descripción"
                   rows={3}
                   placeholder="Escribe una breve reseña de los alcances de esta categoría..."
                   value={newCatDesc}
                   onChange={(e) => setNewCatDesc(e.target.value)}
-                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
                 />
               </div>
 
@@ -652,7 +654,7 @@ export default function SuperAdminPanel({
             <div className="bg-[#1c2128] p-5 rounded-xl border border-[#2d333b] shadow-xl md:col-span-2 space-y-4">
               <div>
                 <h4 className="font-display italic font-bold text-sm text-[#c5a059]">Estructura Global de Categorías</h4>
-                <p className="text-xs text-[#e2e8f0]/60 mt-0.5 font-sans">Categorías de servicios operacionales activas en la base de datos.</p>
+                <p className="text-xs text-[#e2e8f0]/70 mt-0.5 font-sans">Categorías con las que se clasifican los negocios.</p>
               </div>
 
               <div className="divide-y divide-[#2d333b]">
@@ -660,7 +662,7 @@ export default function SuperAdminPanel({
                   <div key={c.id} className="flex justify-between items-start py-3 first:pt-0 last:pb-0">
                     <div className="min-w-0 pr-4">
                       <span className="font-bold text-xs text-[#e2e8f0] block">{c.name}</span>
-                      <span className="text-[11px] text-[#e2e8f0]/60 block leading-normal">{c.description || 'Sin descripción'}</span>
+                      <span className="text-micro text-[#e2e8f0]/70 block leading-normal">{c.description || 'Sin descripción'}</span>
                     </div>
                     <button
                       onClick={() => handleDeleteCategory(c.id)}
@@ -685,7 +687,7 @@ export default function SuperAdminPanel({
                   <h4 className="font-display italic font-bold text-sm text-[#c5a059]">
                     {editingBizId ? 'Editar Empresa / Negocio' : 'Dar de Alta Nueva Empresa'}
                   </h4>
-                  <p className="text-xs text-[#e2e8f0]/60 mt-0.5">
+                  <p className="text-xs text-[#e2e8f0]/70 mt-0.5">
                     {editingBizId 
                       ? 'Modifica los datos de la empresa seleccionada y guarda los cambios.' 
                       : 'Ingresa los datos para registrar la empresa dentro del ecosistema.'}
@@ -695,7 +697,7 @@ export default function SuperAdminPanel({
                   <button
                     type="button"
                     onClick={handleCancelEdit}
-                    className="text-[10px] text-[#c5a059] hover:underline font-bold"
+                    className="text-micro text-[#c5a059] hover:underline font-bold"
                   >
                     Nueva Empresa
                   </button>
@@ -704,31 +706,31 @@ export default function SuperAdminPanel({
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Nombre</label>
-                <input
+                <input aria-label="Nombre"
                   type="text"
                   required
                   placeholder="Ej. Spa Wellness"
                   value={newBiz.name}
                   onChange={(e) => setNewBiz({ ...newBiz, name: e.target.value })}
-                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Slug Único (para URLs)</label>
-                <input
+                <input aria-label="Slug Único (para URLs)"
                   type="text"
                   required
                   placeholder="ej. spa-wellness"
                   value={newBiz.slug}
                   onChange={(e) => setNewBiz({ ...newBiz, slug: e.target.value })}
-                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Categoría Global</label>
-                <select
+                <select aria-label="Categoría Global"
                   value={newBiz.category}
                   onChange={(e) => setNewBiz({ ...newBiz, category: e.target.value })}
                   className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none"
@@ -741,47 +743,47 @@ export default function SuperAdminPanel({
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Teléfono</label>
-                <input
+                <input aria-label="Teléfono"
                   type="text"
                   required
                   placeholder="+34 611 111 222"
                   value={newBiz.phone}
                   onChange={(e) => setNewBiz({ ...newBiz, phone: e.target.value })}
-                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Dirección Física</label>
-                <input
+                <input aria-label="Dirección Física"
                   type="text"
                   required
                   placeholder="Calle Falsa 123"
                   value={newBiz.address}
                   onChange={(e) => setNewBiz({ ...newBiz, address: e.target.value })}
-                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Enlace a Google Maps (Opcional)</label>
-                <input
+                <input aria-label="Enlace a Google Maps (Opcional)"
                   type="url"
                   placeholder="https://maps.google.com/?q=..."
                   value={newBiz.google_maps_url || ''}
                   onChange={(e) => setNewBiz({ ...newBiz, google_maps_url: e.target.value })}
-                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Descripción Breve</label>
-                <textarea
+                <textarea aria-label="Descripción Breve"
                   rows={3}
                   placeholder="Resumen para el catálogo..."
                   value={newBiz.description}
                   onChange={(e) => setNewBiz({ ...newBiz, description: e.target.value })}
-                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+                  className="w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
                 />
               </div>
 
@@ -789,7 +791,7 @@ export default function SuperAdminPanel({
               <div className="space-y-2.5 border-t border-[#2d333b] pt-4">
                 <div className="flex justify-between items-center">
                   <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase">Galería de Fotos (Máx. 10)</label>
-                  <span className="text-[10px] text-[#c5a059] font-mono">{(newBiz.gallery_urls || []).length} / 10</span>
+                  <span className="text-micro text-[#c5a059] font-mono">{(newBiz.gallery_urls || []).length} / 10</span>
                 </div>
 
                 {/* Selector de modo: Almacén Interno o Enlace URL */}
@@ -797,10 +799,10 @@ export default function SuperAdminPanel({
                   <button
                     type="button"
                     onClick={() => setBizGalleryMode('upload')}
-                    className={`flex-1 text-center py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                    className={`flex-1 text-center py-1.5 rounded-md text-micro font-bold transition-all cursor-pointer ${
                       bizGalleryMode === 'upload' 
                         ? 'bg-[#c5a059] text-[#0f1115]' 
-                        : 'text-[#e2e8f0]/60 hover:text-[#e2e8f0]'
+                        : 'text-[#e2e8f0]/70 hover:text-[#e2e8f0]'
                     }`}
                   >
                     Almacén Interno (Subir)
@@ -808,10 +810,10 @@ export default function SuperAdminPanel({
                   <button
                     type="button"
                     onClick={() => setBizGalleryMode('link')}
-                    className={`flex-1 text-center py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                    className={`flex-1 text-center py-1.5 rounded-md text-micro font-bold transition-all cursor-pointer ${
                       bizGalleryMode === 'link' 
                         ? 'bg-[#c5a059] text-[#0f1115]' 
-                        : 'text-[#e2e8f0]/60 hover:text-[#e2e8f0]'
+                        : 'text-[#e2e8f0]/70 hover:text-[#e2e8f0]'
                     }`}
                   >
                     Por Enlace Link
@@ -830,7 +832,7 @@ export default function SuperAdminPanel({
                           const currentGallery = newBiz.gallery_urls || [];
                           const spaceLeft = 10 - currentGallery.length;
                           if (files.length > spaceLeft) {
-                            alert(`Solo puedes subir hasta 10 fotos en total. Tienes espacio para ${spaceLeft} más.`);
+                            showNotice(`Solo puedes subir hasta 10 fotos en total. Tienes espacio para ${spaceLeft} más.`, 'info');
                           }
                           const filesToProcess = files.slice(0, spaceLeft);
                           
@@ -847,24 +849,24 @@ export default function SuperAdminPanel({
                             });
                           } catch (err) {
                             console.error('Error al subir imágenes:', err);
-                            alert('Error al procesar uno o más archivos de imagen.');
+                            showNotice('Error al procesar uno o más archivos de imagen.', 'error');
                           }
                         }}
                         className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
                       />
                       <Image className="w-5 h-5 text-[#c5a059] mx-auto mb-1" />
-                      <span className="block text-[11px] text-[#e2e8f0]/80 font-bold">Subir Fotos para el Negocio</span>
-                      <span className="block text-[9px] text-[#e2e8f0]/40 mt-0.5">PNG, JPG o JPEG (Hasta 10 fotos)</span>
+                      <span className="block text-micro text-[#e2e8f0]/80 font-bold">Subir Fotos para el Negocio</span>
+                      <span className="block text-micro text-[#e2e8f0]/70 mt-0.5">PNG, JPG o JPEG (Hasta 10 fotos)</span>
                     </div>
                   ) : (
                     <div className="space-y-1.5 p-2 bg-[#0f1115] rounded-lg border border-[#2d333b]">
                       <div className="flex gap-2">
-                        <input
-                          type="url"
+                        <input                          type="url"
                           placeholder="https://ejemplo.com/imagen.jpg"
+ aria-label="Enlace del archivo o imagen"
                           value={bizGalleryLinkInput}
                           onChange={(e) => setBizGalleryLinkInput(e.target.value)}
-                          className="flex-1 text-xs bg-[#1c2128] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2 focus:ring-1 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+                          className="flex-1 text-xs bg-[#1c2128] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2 focus:ring-1 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
                         />
                         <button
                           type="button"
@@ -872,7 +874,7 @@ export default function SuperAdminPanel({
                             if (!bizGalleryLinkInput) return;
                             const currentGallery = newBiz.gallery_urls || [];
                             if (currentGallery.length >= 10) {
-                              alert("Ya has alcanzado el límite de 10 fotos.");
+                              showNotice("Ya has alcanzado el límite de 10 fotos.", 'info');
                               return;
                             }
                             const combined = [...currentGallery, bizGalleryLinkInput];
@@ -889,11 +891,11 @@ export default function SuperAdminPanel({
                           Agregar
                         </button>
                       </div>
-                      <span className="block text-[9px] text-[#e2e8f0]/40">Ingresa la URL de la imagen y presiona "Agregar"</span>
+                      <span className="block text-micro text-[#e2e8f0]/70">Ingresa la URL de la imagen y presiona "Agregar"</span>
                     </div>
                   )
                 ) : (
-                  <div className="bg-[#c5a059]/5 border border-[#c5a059]/20 rounded-lg p-2.5 text-center text-[10px] text-[#c5a059] font-medium">
+                  <div className="bg-[#c5a059]/5 border border-[#c5a059]/20 rounded-lg p-2.5 text-center text-micro text-[#c5a059] font-medium">
                     ⚠️ Has alcanzado el límite máximo de 10 fotos para la galería.
                   </div>
                 )}
@@ -907,11 +909,11 @@ export default function SuperAdminPanel({
                       className="w-16 h-10 object-cover rounded border border-[#2d333b] shrink-0" 
                     />
                     <div className="min-w-0 flex-1">
-                      <span className="text-[10px] font-bold text-[#c5a059] flex items-center gap-1 uppercase">
+                      <span className="text-micro font-bold text-[#c5a059] flex items-center gap-1 uppercase">
                         <Star className="w-3 h-3 fill-current" />
                         Foto de Portada Seleccionada
                       </span>
-                      <p className="text-[9px] text-[#e2e8f0]/50 truncate">Seleccionada de la galería del negocio</p>
+                      <p className="text-micro text-[#e2e8f0]/70 truncate">Seleccionada de la galería del negocio</p>
                     </div>
                   </div>
                 )}
@@ -931,7 +933,7 @@ export default function SuperAdminPanel({
                         <img src={url} alt={`Galería ${idx + 1}`} className="w-full h-full object-cover" />
                         
                         {isCover ? (
-                          <div className="absolute top-1 left-1 z-10 bg-[#c5a059] text-[#0f1115] text-[8px] font-extrabold px-1 rounded flex items-center gap-0.5 shadow">
+                          <div className="absolute top-1 left-1 z-10 bg-[#c5a059] text-[#0f1115] text-micro font-extrabold px-1 rounded flex items-center gap-0.5 shadow">
                             <Star className="w-2 h-2 fill-current" />
                             Portada
                           </div>
@@ -939,7 +941,7 @@ export default function SuperAdminPanel({
                           <button
                             type="button"
                             onClick={() => setNewBiz({ ...newBiz, cover_url: url })}
-                            className="absolute top-1 left-1 z-10 bg-[#0f1115]/90 hover:bg-[#c5a059] text-[#e2e8f0] hover:text-[#0f1115] text-[8px] font-bold px-1 rounded transition-colors cursor-pointer border border-[#2d333b]"
+                            className="absolute top-1 left-1 z-10 bg-[#0f1115]/90 hover:bg-[#c5a059] text-[#e2e8f0] hover:text-[#0f1115] text-micro font-bold px-1 rounded transition-colors cursor-pointer border border-[#2d333b]"
                             title="Fijar como portada"
                           >
                             Portada
@@ -957,7 +959,7 @@ export default function SuperAdminPanel({
                             }
                             setNewBiz({ ...newBiz, gallery_urls: updated, cover_url: updatedCover });
                           }}
-                          className="absolute bottom-1 right-1 bg-red-600/90 hover:bg-red-600 text-white text-[8px] font-bold px-1 rounded transition-all cursor-pointer shadow"
+                          className="absolute bottom-1 right-1 bg-red-600/90 hover:bg-red-600 text-white text-micro font-bold px-1 rounded transition-all cursor-pointer shadow"
                           title="Eliminar de galería"
                         >
                           ✕
@@ -992,10 +994,10 @@ export default function SuperAdminPanel({
               <div className="bg-[#1c2128] p-5 rounded-xl border border-[#2d333b] shadow-xl flex justify-between items-center">
                 <div>
                   <h4 className="font-display italic font-bold text-sm text-[#c5a059]">Ecosistema de Empresas Registradas</h4>
-                  <p className="text-xs text-[#e2e8f0]/60 mt-0.5">Haz clic sobre cualquier tarjeta o negocio para editar sus datos.</p>
+                  <p className="text-xs text-[#e2e8f0]/70 mt-0.5">Haz clic sobre cualquier tarjeta o negocio para editar sus datos.</p>
                 </div>
                 {editingBizId && (
-                  <span className="text-[10px] bg-[#c5a059]/10 border border-[#c5a059]/30 text-[#c5a059] font-bold px-2 py-1 rounded">
+                  <span className="text-micro bg-[#c5a059]/10 border border-[#c5a059]/30 text-[#c5a059] font-bold px-2 py-1 rounded">
                     Modo Edición Activo
                   </span>
                 )}
@@ -1017,7 +1019,7 @@ export default function SuperAdminPanel({
                     >
                       <div className="p-4 space-y-2">
                         <div className="flex justify-between items-center gap-2">
-                          <span className="bg-[#0f1115] text-[#c5a059] border border-[#2d333b] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                          <span className="bg-[#0f1115] text-[#c5a059] border border-[#2d333b] text-micro font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
                             {biz.category}
                           </span>
                           
@@ -1029,7 +1031,7 @@ export default function SuperAdminPanel({
                                 e.stopPropagation(); // Detener propagación para no activar la edición al hacer clic en visibilidad
                                 handleToggleVisibility(biz.id, isVisible);
                               }}
-                              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[10px] font-bold tracking-wide uppercase transition-all cursor-pointer ${
+                              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-micro font-bold tracking-wide uppercase transition-all cursor-pointer ${
                                 isVisible
                                   ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
                                   : 'bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500/20'
@@ -1045,13 +1047,19 @@ export default function SuperAdminPanel({
                               type="button"
                               onClick={async (e) => {
                                 e.stopPropagation(); // Evitar seleccionar para editar
-                                if (confirm(`¿Estás completamente seguro de eliminar el negocio "${biz.name}"? Esta acción borrará permanentemente la empresa y no se puede deshacer.`)) {
+                                const ok = await askConfirm({
+                                  title: `¿Eliminar "${biz.name}"?`,
+                                  message: 'Se borran para siempre el negocio, sus servicios, su equipo, sus citas y las fichas de sus clientes. Si solo quieres ocultarlo, usa el botón Público / Visible.',
+                                  confirmLabel: 'Eliminar para siempre',
+                                  tone: 'danger',
+                                });
+                                if (ok) {
                                   try {
                                     await db.deleteBusiness(biz.id);
-                                    alert('¡Negocio eliminado con éxito!');
+                                    showNotice('Negocio eliminado.', 'success');
                                     await loadAllData();
                                   } catch (err: any) {
-                                    alert('Error al eliminar negocio: ' + err.message);
+                                    showNotice('Error al eliminar negocio: ' + err.message, 'error');
                                   }
                                 }
                               }}
@@ -1065,15 +1073,15 @@ export default function SuperAdminPanel({
                         
                         <div className="flex justify-between items-start gap-2 pt-1">
                           <h5 className="font-display italic font-bold text-sm text-[#e2e8f0] group-hover:text-[#c5a059] transition-colors">{biz.name}</h5>
-                          <span className="text-[10px] text-[#c5a059] font-bold opacity-0 group-hover:opacity-100 transition-opacity">Editar &rarr;</span>
+                          <span className="text-micro text-[#c5a059] font-bold opacity-0 group-hover:opacity-100 transition-opacity">Editar &rarr;</span>
                         </div>
-                        <p className="text-xs text-[#e2e8f0]/60 line-clamp-2 leading-relaxed">{biz.description}</p>
+                        <p className="text-xs text-[#e2e8f0]/70 line-clamp-2 leading-relaxed">{biz.description}</p>
                       </div>
 
-                      <div className="bg-[#0f1115]/50 p-4 border-t border-[#2d333b] text-[11px] text-[#e2e8f0]/40 flex justify-between items-center">
+                      <div className="bg-[#0f1115]/50 p-4 border-t border-[#2d333b] text-micro text-[#e2e8f0]/70 flex justify-between items-center">
                         <div className="flex items-center gap-1">
                           <MapPin className="w-3.5 h-3.5 text-[#c5a059]" />
-                          <span className="truncate max-w-[150px] text-[#e2e8f0]/60">{biz.address}</span>
+                          <span className="truncate max-w-[150px] text-[#e2e8f0]/70">{biz.address}</span>
                         </div>
                         <span className="font-mono text-[#c5a059]">{biz.phone}</span>
                       </div>

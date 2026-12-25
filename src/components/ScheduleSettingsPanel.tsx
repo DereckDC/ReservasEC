@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarOff, Clock, Loader2, Save, Trash2, UserPlus, Users } from 'lucide-react';
 import { db } from '../lib/db';
+import { askConfirm } from '../lib/dialogs';
 import { formatDateLong } from '../lib/format';
 import { Branch, Business, BusinessClosure, BusinessMember, Professional } from '../types';
 
@@ -126,7 +127,13 @@ export default function ScheduleSettingsPanel({ business, professionals, branche
   };
 
   const removeMember = async (member: BusinessMember) => {
-    if (!confirm(`¿Quitar a ${member.full_name || member.email} del equipo?`)) return;
+    const ok = await askConfirm({
+      title: `¿Quitar a ${member.full_name || member.email} del equipo?`,
+      message: 'Ya no podrá entrar al panel de este negocio.',
+      confirmLabel: 'Quitar del equipo',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await db.removeBusinessMember(business.id, member.user_id);
       await load();
@@ -148,8 +155,8 @@ export default function ScheduleSettingsPanel({ business, professionals, branche
         <h3 className="text-sm font-bold flex items-center gap-2"><Clock className="w-4 h-4 text-[#c5a059]" /> Reglas de reserva</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">Intervalo entre horarios</label>
-            <select
+            <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70">Intervalo entre horarios</label>
+            <select aria-label="Intervalo entre horarios"
               value={rules.slot_interval_minutes ?? ''}
               onChange={(e) => setRules({ ...rules, slot_interval_minutes: e.target.value ? Number(e.target.value) : null })}
               className={inputClass}
@@ -159,27 +166,27 @@ export default function ScheduleSettingsPanel({ business, professionals, branche
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">Margen entre citas</label>
-            <select value={rules.buffer_minutes} onChange={(e) => setRules({ ...rules, buffer_minutes: Number(e.target.value) })} className={inputClass} id="buffer-minutes-select">
+            <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70">Margen entre citas</label>
+            <select aria-label="Margen entre citas" value={rules.buffer_minutes} onChange={(e) => setRules({ ...rules, buffer_minutes: Number(e.target.value) })} className={inputClass} id="buffer-minutes-select">
               {[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m === 0 ? 'Sin margen' : `${m} minutos tras cada cita`}</option>)}
             </select>
-            <p className="text-[10px] text-[#e2e8f0]/40">Tiempo para limpiar y preparar: el profesional vuelve a estar disponible al terminar el servicio más este margen.</p>
+            <p className="text-micro text-[#e2e8f0]/70">Tiempo para limpiar y preparar: el profesional vuelve a estar disponible al terminar el servicio más este margen.</p>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">Anticipación mínima para reservar</label>
-            <select value={rules.min_advance_minutes} onChange={(e) => setRules({ ...rules, min_advance_minutes: Number(e.target.value) })} className={inputClass}>
+            <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70">Anticipación mínima para reservar</label>
+            <select aria-label="Anticipación mínima para reservar" value={rules.min_advance_minutes} onChange={(e) => setRules({ ...rules, min_advance_minutes: Number(e.target.value) })} className={inputClass}>
               {[0, 30, 60, 120, 240, 720, 1440].map((m) => (
                 <option key={m} value={m}>{m === 0 ? 'Sin anticipación' : m < 60 ? `${m} minutos` : m < 1440 ? `${m / 60} horas` : '1 día'}</option>
               ))}
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">Reservas con hasta (días de anticipación)</label>
-            <input type="number" min={1} max={365} value={rules.max_advance_days} onChange={(e) => setRules({ ...rules, max_advance_days: Number(e.target.value) })} className={inputClass} />
+            <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70">Reservas con hasta (días de anticipación)</label>
+            <input aria-label="Reservas con hasta (días de anticipación)" type="number" min={1} max={365} value={rules.max_advance_days} onChange={(e) => setRules({ ...rules, max_advance_days: Number(e.target.value) })} className={inputClass} />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">El cliente puede cancelar hasta (horas antes)</label>
-            <input type="number" min={0} max={168} value={rules.cancellation_hours} onChange={(e) => setRules({ ...rules, cancellation_hours: Number(e.target.value) })} className={inputClass} />
+            <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70">El cliente puede cancelar hasta (horas antes)</label>
+            <input aria-label="El cliente puede cancelar hasta (horas antes)" type="number" min={0} max={168} value={rules.cancellation_hours} onChange={(e) => setRules({ ...rules, cancellation_hours: Number(e.target.value) })} className={inputClass} />
           </div>
         </div>
         <label className="flex items-center gap-2 text-xs text-[#e2e8f0]/80">
@@ -208,7 +215,7 @@ export default function ScheduleSettingsPanel({ business, professionals, branche
             <option value="">Todo el equipo</option>
             {professionals.map((p) => <option key={p.id} value={p.id}>Solo {p.name}</option>)}
           </select>
-          <input value={newClosure.reason} onChange={(e) => setNewClosure({ ...newClosure, reason: e.target.value })} placeholder="Motivo (opcional)" className={inputClass} />
+          <input value={newClosure.reason} onChange={(e) => setNewClosure({ ...newClosure, reason: e.target.value })} placeholder="Motivo (opcional)" aria-label="Motivo (opcional)" className={inputClass} />
           <button type="submit" className="bg-[#c5a059]/10 border border-[#c5a059]/40 text-[#c5a059] hover:bg-[#c5a059] hover:text-[#0f1115] font-bold text-xs rounded-lg py-2.5">Agregar día cerrado</button>
         </form>
         {loading ? (
@@ -219,12 +226,12 @@ export default function ScheduleSettingsPanel({ business, professionals, branche
               <li key={c.id} className="py-2 flex items-center justify-between text-xs">
                 <span>
                   <strong className="capitalize">{formatDateLong(c.closure_date)}</strong>
-                  <span className="text-[#e2e8f0]/50"> · {multiBranch ? `${c.branch_id ? branchName(c.branch_id) || 'Sucursal' : 'Todas las sucursales'} · ` : ''}{c.professional_id ? professionals.find((p) => p.id === c.professional_id)?.name || 'Profesional' : 'Todo el equipo'}{c.reason ? ` · ${c.reason}` : ''}</span>
+                  <span className="text-[#e2e8f0]/70"> · {multiBranch ? `${c.branch_id ? branchName(c.branch_id) || 'Sucursal' : 'Todas las sucursales'} · ` : ''}{c.professional_id ? professionals.find((p) => p.id === c.professional_id)?.name || 'Profesional' : 'Todo el equipo'}{c.reason ? ` · ${c.reason}` : ''}</span>
                 </span>
                 <button onClick={() => removeClosure(c.id)} className="text-red-300 hover:text-red-200 p-1" aria-label="Eliminar"><Trash2 className="w-3.5 h-3.5" /></button>
               </li>
             ))}
-            {closures.length === 0 && <li className="py-2 text-xs text-[#e2e8f0]/40">No hay días cerrados próximos.</li>}
+            {closures.length === 0 && <li className="py-2 text-xs text-[#e2e8f0]/70">No hay días cerrados próximos.</li>}
           </ul>
         )}
       </section>
@@ -234,8 +241,8 @@ export default function ScheduleSettingsPanel({ business, professionals, branche
         <h3 className="text-sm font-bold flex items-center gap-2"><Users className="w-4 h-4 text-[#c5a059]" /> Equipo con acceso al panel</h3>
         {canManageTeam && (
           <form onSubmit={addMember} className={`grid grid-cols-1 gap-2 ${memberRole === 'branch_admin' ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
-            <input type="email" required value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} placeholder="correo@de-la-persona.com" className={`${inputClass} md:col-span-2`} />
-            <select value={memberRole} onChange={(e) => setMemberRole(e.target.value as 'admin' | 'branch_admin' | 'professional')} className={inputClass}>
+            <input type="email" required value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} placeholder="correo@de-la-persona.com" aria-label="correo@de-la-persona.com" className={`${inputClass} md:col-span-2`} />
+            <select aria-label="Rol de la persona" value={memberRole} onChange={(e) => setMemberRole(e.target.value as 'admin' | 'branch_admin' | 'professional')} className={inputClass}>
               <option value="admin">Administrador</option>
               {multiBranch && <option value="branch_admin">Admin. de sucursal</option>}
               <option value="professional">Profesional</option>
@@ -256,14 +263,14 @@ export default function ScheduleSettingsPanel({ business, professionals, branche
             <li key={m.user_id} className="py-2 flex items-center justify-between text-xs">
               <span>
                 <strong>{m.full_name || m.email}</strong>
-                <span className="text-[#e2e8f0]/50"> · {m.email} · {ROLE_LABELS[m.role]}{m.role === 'branch_admin' && m.branch_id ? ` · ${branchName(m.branch_id) || ''}` : ''}</span>
+                <span className="text-[#e2e8f0]/70"> · {m.email} · {ROLE_LABELS[m.role]}{m.role === 'branch_admin' && m.branch_id ? ` · ${branchName(m.branch_id) || ''}` : ''}</span>
               </span>
               {canManageTeam && m.role !== 'owner' && (
                 <button onClick={() => removeMember(m)} className="text-red-300 hover:text-red-200 p-1" aria-label="Quitar"><Trash2 className="w-3.5 h-3.5" /></button>
               )}
             </li>
           ))}
-          {members.length === 0 && !loading && <li className="py-2 text-xs text-[#e2e8f0]/40">Aún no hay miembros.</li>}
+          {members.length === 0 && !loading && <li className="py-2 text-xs text-[#e2e8f0]/70">Aún no hay miembros.</li>}
         </ul>
       </section>
       )}

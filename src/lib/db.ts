@@ -135,7 +135,26 @@ const normalizeProfessional = (p: any): Professional => ({
   break_end: p.break_end ? hhmm(p.break_end) : null,
 });
 
-const normalizeAppointment = (apt: any): Appointment => ({
+/**
+ * Reserva manual de una persona sin cuenta: la cita queda a nombre de quien la creó
+ * y los datos reales del cliente van en la nota (ver AdminPanel → handleSaveManualBooking).
+ */
+export const parseWalkIn = (notes?: string | null) => {
+  const match = /^Cliente Manual: (.+) \(([^,()]*), ([^,()]*)\)\./.exec(notes || '');
+  if (!match) return null;
+  const clean = (value: string) => (/^Sin /.test(value) ? undefined : value.trim() || undefined);
+  return { name: match[1].trim(), phone: clean(match[2]), email: clean(match[3]) };
+};
+
+const normalizeAppointment = (apt: any): Appointment => {
+  const walkIn = apt.source === 'manual' ? parseWalkIn(apt.notes) : null;
+  const base = baseAppointment(apt);
+  return walkIn
+    ? { ...base, client_name: walkIn.name, client_email: walkIn.email, client_phone: walkIn.phone, client_billing: undefined, is_walk_in: true }
+    : base;
+};
+
+const baseAppointment = (apt: any): Appointment => ({
   ...apt,
   start_time: hhmm(apt.start_time),
   end_time: hhmm(apt.end_time),
@@ -378,10 +397,18 @@ export const db = {
     return data;
   },
 
-  async deleteService(id: string): Promise<void> {
-    if (!supabase || !isValidUUID(id)) return;
-    const { error } = await supabase.from('services').delete().eq('id', id);
-    if (error) throw error;
+  /** Borra el servicio si nunca tuvo citas; si las tuvo, lo archiva y conserva el historial. */
+  async removeService(id: string): Promise<'deleted' | 'archived'> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { data, error } = await supabase.rpc('remove_service', { p_service_id: id });
+    if (error) throw rpcError(error);
+    return data;
+  },
+
+  async restoreService(id: string): Promise<void> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { error } = await supabase.rpc('restore_service', { p_service_id: id });
+    if (error) throw rpcError(error);
   },
 
   // --- PROFESIONALES ---
@@ -451,10 +478,23 @@ export const db = {
     return normalizeProfessional(data);
   },
 
-  async deleteProfessional(id: string): Promise<void> {
-    if (!supabase || !isValidUUID(id)) return;
-    const { error } = await supabase.from('professionals').delete().eq('id', id);
-    if (error) throw error;
+  /** Correos del equipo: no son públicos, solo los ve el personal del negocio. */
+  async getProfessionalEmails(businessId: string): Promise<Record<string, string>> {
+    if (!supabase || !isValidUUID(businessId)) return {};
+    const { data, error } = await supabase.from('professional_contacts').select('professional_id, email').eq('business_id', businessId);
+    if (error) {
+      console.error('Error al consultar correos del equipo:', error.message);
+      return {};
+    }
+    return Object.fromEntries((data || []).map((row: any) => [row.professional_id, row.email]));
+  },
+
+  /** Borra al profesional si nunca tuvo citas; si las tuvo, lo desactiva y conserva el historial. */
+  async removeProfessional(id: string): Promise<'deleted' | 'archived'> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { data, error } = await supabase.rpc('remove_professional', { p_professional_id: id });
+    if (error) throw rpcError(error);
+    return data;
   },
 
   // --- PERFILES DE USUARIO ---

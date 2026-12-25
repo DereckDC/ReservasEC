@@ -61,7 +61,7 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
-        <span className="font-mono text-xs text-[#c5a059] animate-pulse">Sincronizando catálogo de empresas...</span>
+        <span className="font-mono text-xs text-[#7d5f1f] animate-pulse">Cargando negocios…</span>
       </div>
     );
   }
@@ -75,13 +75,13 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
             Agenda tu Cita en los Mejores Negocios de la Ciudad
           </h1>
           <p className="text-[#e2e8f0]/70 text-xs sm:text-sm leading-relaxed">
-            Explora de manera segura y transparente los perfiles independientes, certificados oficiales, opiniones verificadas y profesionales de cada establecimiento de la red.
+            Elige un negocio, mira sus horarios libres y reserva en un minuto.
           </p>
         </div>
         <div className="hidden w-full sm:w-auto shrink-0 bg-[#1c2128] border border-[#2d333b] p-6 rounded-2xl text-center sm:text-left z-10">
-          <span className="text-[9px] text-[#e2e8f0]/40 uppercase font-bold tracking-wider block">Estatus Global</span>
+          <span className="text-micro text-[#e2e8f0]/70 uppercase font-bold tracking-wider block">Estatus Global</span>
           <span className="font-display italic font-bold text-lg text-[#c5a059] block mt-1">100% Operativo</span>
-          <span className="text-[11px] text-[#e2e8f0]/60 block mt-1">Calendarios sincronizados en tiempo real.</span>
+          <span className="text-micro text-[#e2e8f0]/70 block mt-1">Horarios disponibles al momento.</span>
         </div>
         {/* Subtle glow background */}
         <div className="absolute top-0 right-0 w-80 h-80 bg-[#c5a059]/5 rounded-full blur-3xl pointer-events-none" />
@@ -94,10 +94,11 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
           <Search className="absolute left-3.5 top-3 h-4 w-4 text-[#c5a059]" />
           <input
             type="text"
-            placeholder="Buscar por nombre del negocio o palabras clave..."
+            aria-label="Buscar negocios"
+            placeholder="Buscar por nombre o servicio"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg py-2.5 pl-10 pr-4 text-xs font-medium focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/40 transition-all"
+            className="w-full bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg py-2.5 pl-10 pr-4 text-xs font-medium focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55 transition-all"
             id="search-input"
           />
         </div>
@@ -136,12 +137,12 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
           <Building className="w-12 h-12 text-[#c5a059]/40 mx-auto mb-3" />
           <span className="text-sm font-semibold text-[#e2e8f0] block">
             {businesses.length === 0 
-              ? 'No existen negocios registrados en la plataforma' 
+              ? 'Todavía no hay negocios publicados' 
               : 'No se encontraron negocios'}
           </span>
           {businesses.length > 0 && (
-            <p className="text-xs text-[#e2e8f0]/50 mt-1 max-w-md mx-auto">
-              Prueba cambiando tu búsqueda o seleccionando otra categoría global.
+            <p className="text-xs text-[#e2e8f0]/70 mt-1 max-w-md mx-auto">
+              Prueba con otra palabra o elige otra categoría.
             </p>
           )}
         </div>
@@ -166,9 +167,9 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
                         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 opacity-80"
                       />
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-[#16191f] to-[#0f1115] flex flex-col items-center justify-center text-[#e2e8f0]/30 p-4">
+                      <div className="w-full h-full bg-gradient-to-br from-[#16191f] to-[#0f1115] flex flex-col items-center justify-center text-[#e2e8f0]/70 p-4">
                         <ImageIcon className="w-7 h-7 text-[#c5a059]/40 mb-1" />
-                        <span className="text-[9px] font-bold uppercase tracking-wider text-[#c5a059]/60">Sin foto de portada</span>
+                        <span className="text-micro font-bold uppercase tracking-wider text-[#c5a059]/60">Sin foto de portada</span>
                       </div>
                     );
                   })()}
@@ -189,7 +190,7 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
                   )}
 
                   {/* Categoría */}
-                  <span className="absolute top-3 right-3 bg-[#0f1115]/80 backdrop-blur-sm text-[#c5a059] border border-[#c5a059]/30 text-[9px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
+                  <span className="absolute top-3 right-3 bg-[#0f1115]/80 backdrop-blur-sm text-[#c5a059] border border-[#c5a059]/30 text-micro font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
                     {biz.category}
                   </span>
                 </div>
@@ -200,18 +201,18 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
                     <h3 className="font-display italic font-bold text-base text-[#e2e8f0] group-hover:text-[#c5a059] transition-colors">
                       {biz.name}
                     </h3>
-                    <p className="text-xs text-[#e2e8f0]/60 mt-1.5 line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-[#e2e8f0]/70 mt-1.5 line-clamp-2 leading-relaxed">
                       {biz.description}
                     </p>
                   </div>
 
-                  <div className="space-y-1.5 text-[11px] text-[#e2e8f0]/50 border-t border-[#2d333b] pt-3.5">
+                  <div className="space-y-1.5 text-micro text-[#e2e8f0]/70 border-t border-[#2d333b] pt-3.5">
                     {biz.google_maps_url ? (
                       <a
                         href={biz.google_maps_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 text-[#e2e8f0]/50 hover:text-[#c5a059] transition-colors cursor-pointer select-none group/map"
+                        className="flex items-center gap-2 text-[#e2e8f0]/70 hover:text-[#c5a059] transition-colors cursor-pointer select-none group/map"
                         onClick={(e) => e.stopPropagation()}
                         title="Ver ubicación en Google Maps"
                       >
@@ -228,7 +229,7 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
                       href={getWhatsAppUrl(biz.phone)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-2 text-[#e2e8f0]/50 hover:text-[#c5a059] transition-colors cursor-pointer select-none group/phone"
+                      className="flex items-center gap-2 text-[#e2e8f0]/70 hover:text-[#c5a059] transition-colors cursor-pointer select-none group/phone"
                       onClick={(e) => e.stopPropagation()}
                       title="Contactar por WhatsApp"
                     >
@@ -247,7 +248,7 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
                     }}
                     className="w-full bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115] font-bold text-xs uppercase tracking-wider py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md group-hover:translate-y-[-1px]"
                   >
-                    <span>Ver Servicios & Reservar</span>
+                    <span>Ver servicios y reservar</span>
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                   </button>
                 </div>
@@ -275,8 +276,8 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
           <h2 className="font-display italic font-bold text-xl sm:text-2xl text-[#e2e8f0]">
             ¿Quieres que tu negocio aparezca aquí?
           </h2>
-          <p className="text-[#e2e8f0]/60 text-xs sm:text-sm max-w-2xl leading-relaxed">
-            Únete a la plataforma líder de reservas online en Ecuador. Digitaliza tus servicios, organiza tu agenda y llega a cientos de nuevos clientes de manera profesional.
+          <p className="text-[#e2e8f0]/70 text-xs sm:text-sm max-w-2xl leading-relaxed">
+            Recibe reservas a cualquier hora, organiza tu agenda y cobra en línea. Pruébalo 15 días gratis.
           </p>
         </div>
         <div className="shrink-0 z-10 w-full md:w-auto flex flex-col sm:flex-row gap-2">
@@ -293,7 +294,7 @@ export default function Catalog({ onSelectBusiness, onOpenLanding }: CatalogProp
             href="https://wa.me/593984056660?text=tengo%20un%20negocio%20para%20ReservasEC"
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba56] text-white font-bold text-xs uppercase tracking-wider px-6 py-3.5 rounded-xl transition-all shadow-lg hover:translate-y-[-1px] select-none cursor-pointer"
+            className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#3ee07b] text-[#0f1115] font-bold text-xs uppercase tracking-wider px-6 py-3.5 rounded-xl transition-all shadow-lg hover:translate-y-[-1px] select-none cursor-pointer"
             id="whatsapp-cta-button"
           >
             <MessageSquare className="w-4 h-4 shrink-0" />

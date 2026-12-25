@@ -11,7 +11,9 @@ import {
   PayphoneError,
   normalizeCardBrand,
 } from '../lib/payphone.js';
-import { getAdminClient, getRequestUser, isBusinessAdmin, requireUser } from '../lib/supabase.js';
+import { paymentReviewEmail, sendMail } from '../lib/email.js';
+import { netBalance } from '../lib/money.js';
+import { getAdminClient, getBusinessAdminEmails, getRequestUser, isBusinessAdmin, requireUser } from '../lib/supabase.js';
 import { notifyAppointment } from './notifications.js';
 
 export const paymentsRouter = Router();
@@ -211,7 +213,7 @@ paymentsRouter.post(
       throw new HttpError(410, 'El tiempo para pagar esta reserva venció. Vuelve a reservar el horario.');
     }
     const dueAmount = isBalance
-      ? Math.round((Number(apt.price_at_booking) - Number(apt.amount_paid || 0)) * 100) / 100
+      ? netBalance(apt)
       : Number(apt.amount_due);
     if (!(dueAmount > 0)) throw new HttpError(409, 'Esta cita no tiene saldo pendiente');
 
@@ -219,7 +221,9 @@ paymentsRouter.post(
     if (!settings?.enabled) throw new HttpError(409, 'Este negocio no tiene pagos en línea activos');
 
     const totalCents = Math.round(dueAmount * 100);
-    const amounts = computePayphoneAmounts(totalCents, Number(settings.tax_rate), settings.prices_include_tax);
+    // Se cobra el IVA que se mostró al reservar, aunque el negocio cambie su configuración después
+    const addedTax = Number(apt.tax_rate_added || 0);
+    const amounts = computePayphoneAmounts(totalCents, addedTax > 0 ? addedTax : Number(settings.tax_rate), addedTax <= 0);
     const kind = isBalance ? 'balance' : Number(apt.amount_due) >= Number(apt.price_at_booking) ? 'full' : 'deposit';
     const clientTransactionId = generateClientTransactionId();
 
@@ -344,7 +348,23 @@ paymentsRouter.post(
     const sameAmount = Number(result.amount) === Number(payment.amount_cents);
     const approved = isApproved(result) && sameTx && sameAmount;
     if (isApproved(result) && !approved) {
+      // Hubo un cobro que no cuadra: no se confirma la cita, pero tampoco se da el pago por cancelado
       console.error('[payphone] Respuesta aprobada pero inconsistente', { sameTx, sameAmount, clientTransactionId });
+      if (sameTx && !payment.notes) {
+        await getAdminClient()
+          .from('payments')
+          .update({ notes: 'PayPhone aprobó un monto distinto al esperado. Revísalo en PayPhone Business.', provider_response: result })
+          .eq('id', payment.id);
+        const mail = paymentReviewEmail({
+          reference: clientTransactionId,
+          expected: payment.amount_cents / 100,
+          received: Number(result.amount) / 100,
+        });
+        await sendMail(await getBusinessAdminEmails(payment.business_id), mail.subject, mail.html).catch((e) =>
+          console.warn('[pagos] aviso no enviado:', e),
+        );
+      }
+      throw new HttpError(409, 'Tu pago necesita revisión del negocio. No vuelvas a pagar: contáctalo con la referencia ' + clientTransactionId + '.');
     }
 
     const updated = await applyResult({
@@ -411,6 +431,16 @@ paymentsRouter.post(
     if (!payment) throw new HttpError(404, 'Pago no encontrado');
     if (!(await isBusinessAdmin(user.id, payment.business_id))) throw new HttpError(403, 'No autorizado');
     if (payment.status !== 'approved') throw new HttpError(409, 'Solo se pueden reembolsar pagos aprobados');
+    if (payment.kind === 'deposit' && payment.appointment_id) {
+      const { data: balance } = await admin
+        .from('payments')
+        .select('id')
+        .eq('appointment_id', payment.appointment_id)
+        .eq('kind', 'balance')
+        .eq('status', 'approved')
+        .limit(1);
+      if (balance?.length) throw new HttpError(409, 'Reembolsa primero el pago del saldo y después el abono.');
+    }
 
     if (payment.environment !== 'mock') {
       const settings = await loadSettings(payment.business_id);

@@ -22,7 +22,7 @@ const inputClass =
   'w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none disabled:opacity-50';
 
 const STATUS: Record<ElectronicInvoice['status'], { label: string; cls: string }> = {
-  pending: { label: 'Pendiente', cls: 'text-[#e2e8f0]/60 border-[#2d333b]' },
+  pending: { label: 'Pendiente', cls: 'text-[#e2e8f0]/70 border-[#2d333b]' },
   signed: { label: 'Firmada', cls: 'text-amber-300 border-amber-500/30 bg-amber-500/10' },
   received: { label: 'Recibida SRI', cls: 'text-sky-300 border-sky-500/30 bg-sky-500/10' },
   authorized: { label: 'Autorizada', cls: 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10' },
@@ -33,7 +33,7 @@ const STATUS: Record<ElectronicInvoice['status'], { label: string; cls: string }
 const ID_LABELS: Record<SriIdType, string> = { '05': 'Cédula', '04': 'RUC', '06': 'Pasaporte', '07': 'Consumidor final' };
 
 function Label({ children }: { children: React.ReactNode }) {
-  return <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60 mb-1">{children}</label>;
+  return <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70 mb-1">{children}</label>;
 }
 
 // ---------------------------------------------------------------------------
@@ -81,11 +81,11 @@ function IssueModal({ appointment, onClose, onDone }: { appointment: Appointment
         <div className="flex items-start justify-between">
           <div>
             <h3 className="font-display italic font-bold text-lg text-[#c5a059]">Emitir factura electrónica</h3>
-            <p className="text-[11px] text-[#e2e8f0]/60">
+            <p className="text-micro text-[#e2e8f0]/70">
               {appointment.service_name} · {appointment.appointment_date} {appointment.start_time} · <strong>{money(total)}</strong>
             </p>
           </div>
-          <button type="button" onClick={onClose} className="p-1 text-[#e2e8f0]/50 hover:text-[#e2e8f0]" aria-label="Cerrar"><X className="w-5 h-5" /></button>
+          <button type="button" onClick={onClose} className="p-1 text-[#e2e8f0]/70 hover:text-[#e2e8f0]" aria-label="Cerrar"><X className="w-5 h-5" /></button>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -272,12 +272,12 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
       <div className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h3 className="font-display italic font-bold text-base text-[#c5a059] flex items-center gap-2"><Landmark className="w-4 h-4" /> Facturación electrónica SRI</h3>
-          <p className="text-xs text-[#e2e8f0]/60 mt-0.5">
+          <p className="text-xs text-[#e2e8f0]/70 mt-0.5">
             Facturas firmadas y autorizadas por el SRI, y tu declaración de IVA calculada automáticamente.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 items-center">
-          <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${ready ? 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10' : 'text-amber-300 border-amber-500/30 bg-amber-500/10'}`}>
+          <span className={`text-micro font-bold px-2.5 py-1 rounded-full border ${ready ? 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10' : 'text-amber-300 border-amber-500/30 bg-amber-500/10'}`}>
             {ready ? (settings?.ambiente === '2' ? 'Activa · PRODUCCIÓN' : 'Activa · PRUEBAS') : 'Sin configurar'}
           </span>
           <div className="flex rounded-lg border border-[#2d333b] overflow-hidden" role="tablist">
@@ -318,7 +318,7 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
 
           <section className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-5">
             <h4 className="text-sm font-bold">Citas atendidas sin factura ({pendingAppointments.length})</h4>
-            <p className="text-[11px] text-[#e2e8f0]/50 mt-0.5">
+            <p className="text-micro text-[#e2e8f0]/70 mt-0.5">
               {settings?.auto_invoice
                 ? 'La facturación automática está activa: al marcar una cita como atendida se factura sola.'
                 : 'Puedes activar la facturación automática en Configuración.'}
@@ -328,18 +328,18 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
                 <li key={a.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                   <span className="min-w-0">
                     <strong className="block truncate">{a.client_name}</strong>
-                    <span className="text-[#e2e8f0]/50">{a.service_name} · {a.appointment_date} {a.start_time} · {money(a.price_at_booking)}</span>
+                    <span className="text-[#e2e8f0]/70">{a.service_name} · {a.appointment_date} {a.start_time} · {money(a.price_at_booking)}</span>
                   </span>
                   <button
                     onClick={() => setIssuing(a)}
                     disabled={!ready}
-                    className="shrink-0 bg-[#c5a059]/10 border border-[#c5a059]/40 text-[#c5a059] hover:bg-[#c5a059] hover:text-[#0f1115] disabled:opacity-40 font-bold text-[11px] rounded-lg px-3 py-1.5 flex items-center gap-1"
+                    className="shrink-0 bg-[#c5a059]/10 border border-[#c5a059]/40 text-[#c5a059] hover:bg-[#c5a059] hover:text-[#0f1115] disabled:opacity-40 font-bold text-micro rounded-lg px-3 py-1.5 flex items-center gap-1"
                   >
                     <Receipt className="w-3 h-3" /> Facturar
                   </button>
                 </li>
               ))}
-              {pendingAppointments.length === 0 && <li className="py-2 text-xs text-[#e2e8f0]/40">No hay citas atendidas pendientes de facturar.</li>}
+              {pendingAppointments.length === 0 && <li className="py-2 text-xs text-[#e2e8f0]/70">No hay citas atendidas pendientes de facturar.</li>}
             </ul>
           </section>
 
@@ -352,7 +352,7 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
             </div>
             <div className="overflow-x-auto mt-3">
               <table className="w-full text-xs text-left">
-                <thead className="text-[10px] uppercase tracking-wider text-[#e2e8f0]/50">
+                <thead className="text-micro uppercase tracking-wider text-[#e2e8f0]/70">
                   <tr>
                     <th className="py-2 pr-3">Número</th>
                     <th className="py-2 pr-3">Fecha</th>
@@ -368,31 +368,31 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
                       <tr className="text-[#e2e8f0]/85">
                         <td className="py-2 pr-3 font-mono whitespace-nowrap">
                           {inv.numero}
-                          {inv.ambiente === '1' && <span className="ml-1 text-[9px] text-amber-300">PRUEBAS</span>}
+                          {inv.ambiente === '1' && <span className="ml-1 text-micro text-amber-300">PRUEBAS</span>}
                         </td>
                         <td className="py-2 pr-3 font-mono">{inv.fecha_emision}</td>
                         <td className="py-2 pr-3">
                           {inv.buyer_name}
-                          <span className="block text-[10px] text-[#e2e8f0]/40 font-mono">{inv.buyer_id}</span>
+                          <span className="block text-micro text-[#e2e8f0]/70 font-mono">{inv.buyer_id}</span>
                         </td>
                         <td className="py-2 pr-3 text-right font-mono">{money(inv.total)}</td>
                         <td className="py-2 pr-3">
-                          <button onClick={() => setExpanded(expanded === inv.id ? null : inv.id)} className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${STATUS[inv.status].cls}`}>
+                          <button onClick={() => setExpanded(expanded === inv.id ? null : inv.id)} className={`px-2 py-0.5 rounded-full border text-micro font-bold ${STATUS[inv.status].cls}`}>
                             {STATUS[inv.status].label}
                           </button>
                         </td>
                         <td className="py-2 text-right whitespace-nowrap space-x-2">
                           {['signed', 'received'].includes(inv.status) && (
-                            <button onClick={() => refreshInvoice(inv)} disabled={busyId === inv.id} className="text-sky-300 hover:underline text-[11px]">
+                            <button onClick={() => refreshInvoice(inv)} disabled={busyId === inv.id} className="text-sky-300 hover:underline text-micro">
                               {busyId === inv.id ? 'Consultando…' : 'Consultar SRI'}
                             </button>
                           )}
                           {inv.status === 'authorized' && settings && (
-                            <button onClick={() => downloadRide(inv, settings, business.name)} className="text-[#c5a059] hover:underline text-[11px] inline-flex items-center gap-0.5">
+                            <button onClick={() => downloadRide(inv, settings, business.name)} className="text-[#c5a059] hover:underline text-micro inline-flex items-center gap-0.5">
                               <FileText className="w-3 h-3" /> PDF
                             </button>
                           )}
-                          <button onClick={() => downloadXml(inv)} className="text-[#e2e8f0]/70 hover:underline text-[11px] inline-flex items-center gap-0.5">
+                          <button onClick={() => downloadXml(inv)} className="text-[#e2e8f0]/70 hover:underline text-micro inline-flex items-center gap-0.5">
                             <Download className="w-3 h-3" /> XML
                           </button>
                         </td>
@@ -400,11 +400,11 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
                       {expanded === inv.id && (
                         <tr>
                           <td colSpan={6} className="pb-3">
-                            <div className="bg-[#0f1115] border border-[#2d333b] rounded-lg p-3 text-[11px] space-y-1">
-                              <p className="font-mono break-all text-[#e2e8f0]/60">Clave de acceso: {inv.clave_acceso}</p>
+                            <div className="bg-[#0f1115] border border-[#2d333b] rounded-lg p-3 text-micro space-y-1">
+                              <p className="font-mono break-all text-[#e2e8f0]/70">Clave de acceso: {inv.clave_acceso}</p>
                               {inv.authorization_number && <p className="text-emerald-300">Autorización: {inv.authorization_number}</p>}
                               {(inv.sri_messages || []).map((m, i) => (
-                                <p key={i} className={m.tipo === 'ERROR' ? 'text-red-300' : 'text-[#e2e8f0]/60'}>
+                                <p key={i} className={m.tipo === 'ERROR' ? 'text-red-300' : 'text-[#e2e8f0]/70'}>
                                   {[m.identificador, m.mensaje, m.informacionAdicional].filter(Boolean).join(' · ')}
                                 </p>
                               ))}
@@ -414,7 +414,7 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
                       )}
                     </React.Fragment>
                   ))}
-                  {invoices.length === 0 && <tr><td colSpan={6} className="py-4 text-[#e2e8f0]/40">Aún no hay facturas.</td></tr>}
+                  {invoices.length === 0 && <tr><td colSpan={6} className="py-4 text-[#e2e8f0]/70">Aún no hay facturas.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -432,9 +432,9 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
           </div>
 
           {!settings?.ruc ? (
-            <p className="text-xs text-[#e2e8f0]/50">Configura tu RUC para calcular las declaraciones.</p>
+            <p className="text-xs text-[#e2e8f0]/70">Configura tu RUC para calcular las declaraciones.</p>
           ) : settings.declaration_frequency === 'ninguna' ? (
-            <p className="text-xs text-[#e2e8f0]/60 bg-[#1c2128] border border-[#2d333b] rounded-xl p-4">
+            <p className="text-xs text-[#e2e8f0]/70 bg-[#1c2128] border border-[#2d333b] rounded-xl p-4">
               Como <strong>negocio popular RIMPE</strong> no declaras IVA; tu impuesto a la renta es una cuota fija anual.
             </p>
           ) : (
@@ -459,20 +459,20 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <h4 className="text-sm font-bold capitalize">{s?.label || d.period_key}</h4>
-                          <p className="text-[11px] text-[#e2e8f0]/50">
+                          <p className="text-micro text-[#e2e8f0]/70">
                             {open ? 'Periodo en curso' : `Vence el ${d.due_date}`}
                           </p>
                         </div>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        <span className={`text-micro font-bold px-2 py-0.5 rounded-full border ${
                           d.status === 'declared' ? 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10'
                             : overdue ? 'text-red-300 border-red-500/30 bg-red-500/10'
-                            : open ? 'text-[#e2e8f0]/60 border-[#2d333b]'
+                            : open ? 'text-[#e2e8f0]/70 border-[#2d333b]'
                             : 'text-amber-300 border-amber-500/30 bg-amber-500/10'
                         }`}>
                           {d.status === 'declared' ? 'Declarada' : overdue ? 'Vencida' : open ? 'En curso' : 'Por declarar'}
                         </span>
                       </div>
-                      <table className="w-full text-[11px]">
+                      <table className="w-full text-micro">
                         <tbody className="divide-y divide-[#2d333b]">
                           {(s?.casilleros || []).filter((c) => ['401', '403', '421'].includes(c.casillero)).map((c) => (
                             <tr key={c.casillero}>
@@ -483,27 +483,27 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
                           ))}
                         </tbody>
                       </table>
-                      <p className="text-[11px] text-[#e2e8f0]/50">
+                      <p className="text-micro text-[#e2e8f0]/70">
                         {s?.invoices ?? 0} facturas autorizadas · {money(s?.total)} facturado
                       </p>
                       {Number(s?.attended_without_invoice || 0) > 0 && (
-                        <p className="text-[11px] text-amber-300 flex items-center gap-1">
+                        <p className="text-micro text-amber-300 flex items-center gap-1">
                           <AlertTriangle className="w-3 h-3" /> {s?.attended_without_invoice} citas atendidas sin factura ({money(s?.attended_without_invoice_amount)})
                         </p>
                       )}
                       {Number(s?.not_authorized || 0) > 0 && (
-                        <p className="text-[11px] text-amber-300">{s?.not_authorized} facturas sin autorizar no se incluyen.</p>
+                        <p className="text-micro text-amber-300">{s?.not_authorized} facturas sin autorizar no se incluyen.</p>
                       )}
                       <div className="flex items-center gap-2 pt-1">
-                        <button onClick={() => exportDeclaration(d)} className="text-[11px] border border-[#2d333b] rounded-lg px-2.5 py-1.5 hover:text-[#c5a059] flex items-center gap-1">
+                        <button onClick={() => exportDeclaration(d)} className="text-micro border border-[#2d333b] rounded-lg px-2.5 py-1.5 hover:text-[#c5a059] flex items-center gap-1">
                           <Download className="w-3 h-3" /> CSV
                         </button>
                         {!open && (
-                          <button onClick={() => toggleDeclared(d)} className={`text-[11px] rounded-lg px-2.5 py-1.5 flex items-center gap-1 ${d.status === 'declared' ? 'border border-[#2d333b] text-[#e2e8f0]/60' : 'bg-[#c5a059] text-[#0f1115] font-bold'}`}>
+                          <button onClick={() => toggleDeclared(d)} className={`text-micro rounded-lg px-2.5 py-1.5 flex items-center gap-1 ${d.status === 'declared' ? 'border border-[#2d333b] text-[#e2e8f0]/70' : 'bg-[#c5a059] text-[#0f1115] font-bold'}`}>
                             <CheckCircle2 className="w-3 h-3" /> {d.status === 'declared' ? 'Marcar como pendiente' : 'Ya la presenté'}
                           </button>
                         )}
-                        <a href="https://srienlinea.sri.gob.ec" target="_blank" rel="noreferrer" className="ml-auto text-[11px] text-[#c5a059] hover:underline">SRI en línea ↗</a>
+                        <a href="https://srienlinea.sri.gob.ec" target="_blank" rel="noreferrer" className="ml-auto text-micro text-[#c5a059] hover:underline">SRI en línea ↗</a>
                       </div>
                     </article>
                   );
@@ -520,7 +520,7 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
           <div className="flex items-start justify-between gap-4">
             <div>
               <h4 className="text-sm font-bold">Datos del emisor</h4>
-              <p className="text-[11px] text-[#e2e8f0]/50">Tal como constan en tu RUC.</p>
+              <p className="text-micro text-[#e2e8f0]/70">Tal como constan en tu RUC.</p>
             </div>
             <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
               <input type="checkbox" checked={settings.enabled} onChange={(e) => setSettings({ ...settings, enabled: e.target.checked })} className="accent-[#c5a059] w-4 h-4" />
@@ -544,14 +544,14 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
                 {[15, 0, 5, 8, 12, 13, 14].map((r) => <option key={r} value={r}>{r}%</option>)}
               </select>
             </div>
-            <div className="flex flex-col justify-end gap-1.5 text-[11px] text-[#e2e8f0]/80">
+            <div className="flex flex-col justify-end gap-1.5 text-micro text-[#e2e8f0]/80">
               <label className="flex items-center gap-2"><input type="checkbox" checked={settings.prices_include_tax} onChange={(e) => setSettings({ ...settings, prices_include_tax: e.target.checked })} className="accent-[#c5a059]" /> Mis precios incluyen IVA</label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={settings.obligado_contabilidad} onChange={(e) => setSettings({ ...settings, obligado_contabilidad: e.target.checked })} className="accent-[#c5a059]" /> Obligado a llevar contabilidad</label>
             </div>
           </div>
 
           <div className="border-t border-[#2d333b] pt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
-            <p className="md:col-span-3 text-[11px] text-[#e2e8f0]/60 self-end">
+            <p className="md:col-span-3 text-micro text-[#e2e8f0]/70 self-end">
               El establecimiento, el punto de emisión, el secuencial y la dirección se configuran en cada sucursal (menú <strong>Sucursales</strong>). Cada sucursal emite con su propia numeración.
             </p>
             <div><Label>Ambiente SRI</Label>
@@ -563,7 +563,7 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
             <div><Label>Contribuyente especial N.º</Label><input value={settings.contribuyente_especial} onChange={(e) => setSettings({ ...settings, contribuyente_especial: e.target.value })} className={inputClass} placeholder="Opcional" /></div>
             <div><Label>Agente de retención N.º</Label><input value={settings.agente_retencion} onChange={(e) => setSettings({ ...settings, agente_retencion: e.target.value })} className={inputClass} placeholder="Opcional" /></div>
             <div><Label>Recordatorio (días antes)</Label><input type="number" min={0} max={30} value={settings.reminder_days} onChange={(e) => setSettings({ ...settings, reminder_days: Number(e.target.value) })} className={inputClass} /></div>
-            <label className="flex items-end gap-2 text-[11px] text-[#e2e8f0]/80 pb-2">
+            <label className="flex items-end gap-2 text-micro text-[#e2e8f0]/80 pb-2">
               <input type="checkbox" checked={settings.auto_invoice} onChange={(e) => setSettings({ ...settings, auto_invoice: e.target.checked })} className="accent-[#c5a059] w-4 h-4" />
               Facturar automáticamente al marcar la cita como atendida
             </label>
@@ -572,25 +572,25 @@ export default function BillingPanel({ business, appointments, onChanged }: Bill
           <div className="border-t border-[#2d333b] pt-4 space-y-3">
             <h4 className="text-sm font-bold flex items-center gap-2"><KeyRound className="w-4 h-4 text-[#c5a059]" /> Firma electrónica (.p12)</h4>
             {settings.has_certificate ? (
-              <p className={`text-[11px] ${certExpiresSoon ? 'text-amber-300' : 'text-emerald-300'}`}>
+              <p className={`text-micro ${certExpiresSoon ? 'text-amber-300' : 'text-emerald-300'}`}>
                 Firma cargada: {settings.cert_subject} · vence el {settings.cert_valid_to ? new Date(settings.cert_valid_to).toLocaleDateString('es-EC') : '—'}
                 {certExpiresSoon && ' (¡renuévala pronto!)'}
               </p>
             ) : (
-              <p className="text-[11px] text-[#e2e8f0]/50">Aún no has cargado tu firma. La obtienes en el Banco Central, Security Data, ANF u otra entidad autorizada.</p>
+              <p className="text-micro text-[#e2e8f0]/70">Aún no has cargado tu firma. La obtienes en el Banco Central, Security Data, ANF u otra entidad autorizada.</p>
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <Label>{settings.has_certificate ? 'Reemplazar archivo .p12' : 'Archivo .p12'}</Label>
                 <input type="file" accept=".p12,.pfx" onChange={(e) => onCertSelected(e.target.files?.[0])} className="block w-full text-xs text-[#e2e8f0]/70 file:mr-3 file:rounded-lg file:border-0 file:bg-[#c5a059]/15 file:text-[#c5a059] file:px-3 file:py-2" />
-                {certFile && <p className="text-[10px] text-[#e2e8f0]/50 mt-1">{certFile.name}</p>}
+                {certFile && <p className="text-micro text-[#e2e8f0]/70 mt-1">{certFile.name}</p>}
               </div>
               <div>
                 <Label>Contraseña de la firma</Label>
                 <input type="password" value={certPassword} onChange={(e) => setCertPassword(e.target.value)} disabled={!certFile} className={inputClass} autoComplete="off" />
               </div>
             </div>
-            <p className="text-[10px] text-[#e2e8f0]/40">
+            <p className="text-micro text-[#e2e8f0]/70">
               La firma y su contraseña se cifran en el servidor (AES-256) y nunca vuelven al navegador.
               {!settings.encryption_configured && <span className="text-amber-300"> ⚠️ Falta PAYMENT_SECRETS_KEY en el servidor.</span>}
             </p>

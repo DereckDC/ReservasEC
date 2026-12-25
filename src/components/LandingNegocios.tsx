@@ -39,7 +39,7 @@ const fadeUp = {
 };
 
 const inputClass =
-  'w-full text-sm bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-xl px-3.5 py-3 focus:ring-2 focus:ring-[#c5a059] focus:border-transparent focus:outline-none placeholder-[#e2e8f0]/30';
+  'w-full text-sm bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-xl px-3.5 py-3 focus:ring-2 focus:ring-[#c5a059] focus:border-transparent focus:outline-none placeholder-[#e2e8f0]/55';
 
 // ---------------------------------------------------------------------------
 // Vista previa del producto (maqueta HTML, sin imágenes externas)
@@ -54,18 +54,18 @@ function ProductPreview() {
           <div className="w-10 h-10 rounded-xl bg-[#c5a059] text-[#0f1115] flex items-center justify-center font-display font-bold italic">B</div>
           <div>
             <p className="text-sm font-bold text-[#e2e8f0]">Barbería Central</p>
-            <p className="text-[11px] text-[#e2e8f0]/50">Corte + barba · 45 min · $15,00</p>
+            <p className="text-micro text-[#e2e8f0]/70">Corte + barba · 45 min · $15,00</p>
           </div>
-          <span className="ml-auto text-[10px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">Abierto</span>
+          <span className="ml-auto text-micro font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">Abierto</span>
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#e2e8f0]/40 mb-2">Jueves 14 · horarios disponibles</p>
+          <p className="text-micro font-bold uppercase tracking-wider text-[#e2e8f0]/70 mb-2">Jueves 14 · horarios disponibles</p>
           <div className="grid grid-cols-3 gap-2">
             {slots.map((s, i) => (
               <span
                 key={s}
                 className={`text-center font-mono text-xs py-2 rounded-lg border ${
-                  i === 2 ? 'bg-[#c5a059] text-[#0f1115] border-[#c5a059] font-bold' : i === 4 ? 'border-[#2d333b] text-[#e2e8f0]/20 line-through' : 'border-[#2d333b] text-[#e2e8f0]/80'
+                  i === 2 ? 'bg-[#c5a059] text-[#0f1115] border-[#c5a059] font-bold' : i === 4 ? 'border-[#2d333b] text-[#e2e8f0]/70 line-through' : 'border-[#2d333b] text-[#e2e8f0]/80'
                 }`}
               >
                 {s}
@@ -75,17 +75,17 @@ function ProductPreview() {
         </div>
         <div className="flex items-center justify-between bg-[#0f1115] border border-[#2d333b] rounded-xl p-3">
           <div>
-            <p className="text-[10px] text-[#e2e8f0]/50">Abono para confirmar</p>
-            <p className="font-mono font-bold text-[#c5a059]">$5,00</p>
+            <p className="text-micro text-[#e2e8f0]/70">Abono para confirmar</p>
+            <p className="font-mono font-bold text-[#c5a059]">$5.00</p>
           </div>
-          <span className="flex items-center gap-1.5 text-xs font-bold bg-[#ff6b00] text-white px-3 py-2 rounded-lg">
+          <span className="flex items-center gap-1.5 text-xs font-bold bg-[#ff6b00] text-[#0f1115] px-3 py-2 rounded-lg">
             <CreditCard className="w-3.5 h-3.5" /> Pagar con PayPhone
           </span>
         </div>
       </div>
 
       <div className="hidden sm:block absolute bottom-0 left-0 lg:-left-8 w-52 bg-[#1c2128] border border-[#2d333b] rounded-2xl shadow-2xl p-4">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-[#e2e8f0]/40">Ingresos del mes</p>
+        <p className="text-micro font-bold uppercase tracking-wider text-[#e2e8f0]/70">Ingresos del mes</p>
         <p className="font-mono font-bold text-lg text-[#e2e8f0] mt-1 whitespace-nowrap">$2.480,00</p>
         <div className="flex items-end gap-1 h-10 mt-2">
           {[30, 45, 38, 60, 52, 75, 68].map((h, i) => (
@@ -96,7 +96,7 @@ function ProductPreview() {
 
       <div className="hidden sm:flex absolute -top-5 right-2 lg:-right-6 items-center gap-2 bg-[#1c2128] border border-[#2d333b] rounded-xl shadow-xl px-3 py-2">
         <CalendarCheck className="w-4 h-4 text-emerald-400" />
-        <span className="text-[11px] font-semibold text-[#e2e8f0]">Nueva reserva · 10:00</span>
+        <span className="text-micro font-semibold text-[#e2e8f0]">Nueva reserva · 10:00</span>
       </div>
     </div>
   );
@@ -142,21 +142,21 @@ function OnboardingModal({ onClose, onCreated }: { onClose: () => void; onCreate
         <div className="flex items-start justify-between">
           <div>
             <h2 id="onboarding-title" className="font-display italic font-bold text-xl text-[#c5a059]">Crea tu negocio</h2>
-            <p className="text-xs text-[#e2e8f0]/60 mt-1">En el siguiente paso agregas servicios, profesionales y fotos.</p>
+            <p className="text-xs text-[#e2e8f0]/70 mt-1">En el siguiente paso agregas servicios, profesionales y fotos.</p>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-[#e2e8f0]/50 hover:text-[#e2e8f0]" aria-label="Cerrar">
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-[#e2e8f0]/70 hover:text-[#e2e8f0]" aria-label="Cerrar">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-[#e2e8f0]/60">Nombre del negocio</label>
-          <input required minLength={2} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} placeholder="Ej. Barbería Central" />
+          <label className="text-micro font-bold uppercase tracking-wider text-[#e2e8f0]/70">Nombre del negocio</label>
+          <input aria-label="Nombre del negocio" required minLength={2} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} placeholder="Ej. Barbería Central" />
         </div>
         <div className="space-y-1.5">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-[#e2e8f0]/60">Tu enlace de reservas</label>
+          <label className="text-micro font-bold uppercase tracking-wider text-[#e2e8f0]/70">Tu enlace de reservas</label>
           <div className="flex items-center bg-[#0f1115] border border-[#2d333b] rounded-xl focus-within:ring-2 focus-within:ring-[#c5a059]">
-            <span className="pl-3.5 text-sm text-[#e2e8f0]/40 shrink-0">{window.location.host}/</span>
+            <span className="pl-3.5 text-sm text-[#e2e8f0]/70 shrink-0">{window.location.host}/</span>
             <input
               required
               value={slug}
@@ -168,25 +168,25 @@ function OnboardingModal({ onClose, onCreated }: { onClose: () => void; onCreate
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-[#e2e8f0]/60">Categoría</label>
-            <select required value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={inputClass}>
+            <label className="text-micro font-bold uppercase tracking-wider text-[#e2e8f0]/70">Categoría</label>
+            <select aria-label="Categoría" required value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={inputClass}>
               <option value="">Selecciona…</option>
               {categories.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
               <option value="Otro">Otro</option>
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-[#e2e8f0]/60">Teléfono / WhatsApp</label>
-            <input required minLength={7} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={inputClass} placeholder="09 9999 9999" inputMode="tel" />
+            <label className="text-micro font-bold uppercase tracking-wider text-[#e2e8f0]/70">Teléfono / WhatsApp</label>
+            <input aria-label="Teléfono / WhatsApp" required minLength={7} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={inputClass} placeholder="09 9999 9999" inputMode="tel" />
           </div>
         </div>
         <div className="space-y-1.5">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-[#e2e8f0]/60">Dirección del local</label>
-          <input required minLength={5} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={inputClass} placeholder="Av. Amazonas N24-12, Quito" />
+          <label className="text-micro font-bold uppercase tracking-wider text-[#e2e8f0]/70">Dirección del local</label>
+          <input aria-label="Dirección del local" required minLength={5} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={inputClass} placeholder="Av. Amazonas N24-12, Quito" />
         </div>
         <div className="space-y-1.5">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-[#e2e8f0]/60">Descripción corta (opcional)</label>
-          <textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={inputClass} placeholder="¿Qué hace especial a tu negocio?" />
+          <label className="text-micro font-bold uppercase tracking-wider text-[#e2e8f0]/70">Descripción corta (opcional)</label>
+          <textarea aria-label="Descripción corta (opcional)" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={inputClass} placeholder="¿Qué hace especial a tu negocio?" />
         </div>
 
         {error && <p className="text-xs text-red-300 bg-red-950/30 border border-red-900/50 rounded-lg p-2.5" role="alert">{error}</p>}
@@ -195,7 +195,7 @@ function OnboardingModal({ onClose, onCreated }: { onClose: () => void; onCreate
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
           {saving ? 'Creando tu negocio…' : 'Crear negocio y configurar'}
         </button>
-        <p className="text-[10px] text-center text-[#e2e8f0]/40">Tu negocio aparecerá en el catálogo cuando lo actives desde tu panel.</p>
+        <p className="text-micro text-center text-[#e2e8f0]/70">Tu negocio aparecerá en el catálogo cuando lo actives desde tu panel.</p>
       </motion.form>
     </div>
   );
@@ -228,7 +228,7 @@ function LeadForm() {
           <Check className="w-7 h-7" />
         </div>
         <h3 className="font-display italic font-bold text-xl text-[#c5a059]">¡Gracias! Te contactaremos pronto</h3>
-        <p className="text-sm text-[#e2e8f0]/60">Un asesor te escribirá para ayudarte a configurar tu negocio.</p>
+        <p className="text-sm text-[#e2e8f0]/70">Un asesor te escribirá para ayudarte a configurar tu negocio.</p>
       </div>
     );
   }
@@ -325,7 +325,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
                 Agendar una demo
               </button>
             </div>
-            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#e2e8f0]/60">
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#e2e8f0]/70">
               {[`${TRIAL_DAYS} días gratis, sin tarjeta`, 'Listo en minutos', 'Soporte por WhatsApp'].map((t) => (
                 <li key={t} className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[#c5a059]" />{t}</li>
               ))}
@@ -341,7 +341,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
       <section className="border-y border-[#2d333b] bg-[#13161c]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-wrap justify-center gap-2">
           {INDUSTRIES.map((i) => (
-            <span key={i} className="text-xs font-semibold text-[#e2e8f0]/60 border border-[#2d333b] rounded-full px-3 py-1.5">{i}</span>
+            <span key={i} className="text-xs font-semibold text-[#e2e8f0]/70 border border-[#2d333b] rounded-full px-3 py-1.5">{i}</span>
           ))}
         </div>
       </section>
@@ -350,7 +350,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28">
         <motion.div {...fadeUp} className="max-w-2xl">
           <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">¿Te suena familiar?</h2>
-          <p className="text-[#e2e8f0]/60 mt-3">Los problemas de siempre de un negocio con citas, resueltos de raíz.</p>
+          <p className="text-[#e2e8f0]/70 mt-3">Los problemas de siempre de un negocio con citas, resueltos de raíz.</p>
         </motion.div>
         <div className="grid md:grid-cols-3 gap-5 mt-12">
           {[
@@ -376,14 +376,14 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28">
           <motion.div {...fadeUp} className="text-center max-w-2xl mx-auto">
             <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">Todo lo que tu negocio necesita, en un solo lugar</h2>
-            <p className="text-[#e2e8f0]/60 mt-3">Sin instalar nada. Funciona en computadora, tablet y celular, para un local o para toda tu cadena.</p>
+            <p className="text-[#e2e8f0]/70 mt-3">Sin instalar nada. Funciona en computadora, tablet y celular, para un local o para toda tu cadena.</p>
           </motion.div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-14">
             {FEATURES.map(({ icon: Icon, title, text }) => (
               <motion.div key={title} {...fadeUp} className="bg-[#1c2128] border border-[#2d333b] rounded-2xl p-5 hover:border-[#c5a059]/40 transition-colors">
                 <Icon className="w-6 h-6 text-[#c5a059]" />
                 <h3 className="font-bold text-sm mt-4">{title}</h3>
-                <p className="text-xs text-[#e2e8f0]/60 mt-2 leading-relaxed">{text}</p>
+                <p className="text-xs text-[#e2e8f0]/70 mt-2 leading-relaxed">{text}</p>
               </motion.div>
             ))}
           </div>
@@ -422,7 +422,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
               <span className="w-9 h-9 shrink-0 rounded-full bg-[#c5a059] text-[#0f1115] font-bold flex items-center justify-center">{step}</span>
               <div>
                 <h3 className="font-bold text-sm">{title}</h3>
-                <p className="text-xs text-[#e2e8f0]/60 mt-1">{text}</p>
+                <p className="text-xs text-[#e2e8f0]/70 mt-1">{text}</p>
               </div>
             </li>
           ))}
@@ -442,7 +442,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
               <motion.div key={n} {...fadeUp} className="space-y-2">
                 <span className="font-mono text-3xl font-bold text-[#c5a059]/40">{n}</span>
                 <h3 className="font-bold">{t}</h3>
-                <p className="text-sm text-[#e2e8f0]/60">{d}</p>
+                <p className="text-sm text-[#e2e8f0]/70">{d}</p>
               </motion.div>
             ))}
           </div>
@@ -456,7 +456,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28" id="planes">
         <motion.div {...fadeUp} className="text-center max-w-2xl mx-auto">
           <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">Planes simples, sin letra pequeña</h2>
-          <p className="text-[#e2e8f0]/60 mt-3">{TRIAL_DAYS} días de prueba con todo el plan Profesional, sin tarjeta. Precios en USD + IVA.</p>
+          <p className="text-[#e2e8f0]/70 mt-3">{TRIAL_DAYS} días de prueba con todo el plan Profesional, sin tarjeta. Precios en USD + IVA.</p>
         </motion.div>
         <div className="grid md:grid-cols-3 gap-5 mt-14 items-stretch">
           {PLANS.map((plan) => (
@@ -468,17 +468,17 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
               }`}
             >
               {plan.highlight && (
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[10px] font-bold uppercase tracking-wider bg-[#c5a059] text-[#0f1115] px-3 py-1 rounded-full">
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-micro font-bold uppercase tracking-wider bg-[#c5a059] text-[#0f1115] px-3 py-1 rounded-full">
                   Más elegido
                 </span>
               )}
               <h3 className="font-bold text-lg">{plan.name}</h3>
-              <p className="text-xs text-[#e2e8f0]/60 mt-1 min-h-[32px]">{plan.description}</p>
+              <p className="text-xs text-[#e2e8f0]/70 mt-1 min-h-[32px]">{plan.description}</p>
               <p className="mt-5">
                 <span className="font-display font-bold text-4xl">${plan.price}</span>
-                <span className="text-sm text-[#e2e8f0]/50 ml-1">{plan.period}</span>
+                <span className="text-sm text-[#e2e8f0]/70 ml-1">{plan.period}</span>
               </p>
-              <p className="text-[11px] text-[#e2e8f0]/50 mt-1">o ${plan.annual} al año (2 meses gratis)</p>
+              <p className="text-micro text-[#e2e8f0]/70 mt-1">o ${plan.annual} al año (2 meses gratis)</p>
               <ul className="mt-6 space-y-2.5 flex-1">
                 {plan.features.map((f) => (
                   <li key={f} className="flex items-start gap-2 text-sm text-[#e2e8f0]/80">
@@ -497,7 +497,7 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
             </motion.div>
           ))}
         </div>
-        <p className="text-center text-sm text-[#e2e8f0]/60 mt-8">
+        <p className="text-center text-sm text-[#e2e8f0]/70 mt-8">
           {ENTERPRISE_NOTE}{' '}
           <button onClick={scrollToContact} className="text-[#c5a059] font-bold hover:underline">Contáctanos</button>
         </p>
@@ -536,11 +536,11 @@ export default function LandingNegocios({ currentUser, onRequireAuth, onGoToCata
             href={`https://wa.me/${WHATSAPP_SALES}?text=${encodeURIComponent('Hola, tengo un negocio y quiero conocer ReservasEC')}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20ba56] text-white font-bold text-sm px-5 py-3 rounded-xl"
+            className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#3ee07b] text-[#0f1115] font-bold text-sm px-5 py-3 rounded-xl"
           >
             <MessageCircle className="w-4 h-4" /> Escríbenos por WhatsApp
           </a>
-          <button onClick={onGoToCatalog} className="block text-xs text-[#e2e8f0]/50 hover:text-[#c5a059]">
+          <button onClick={onGoToCatalog} className="block text-xs text-[#e2e8f0]/70 hover:text-[#c5a059]">
             Ver cómo se ven los negocios en el catálogo →
           </button>
         </motion.div>

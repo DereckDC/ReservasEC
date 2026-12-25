@@ -51,7 +51,7 @@ export default function MockCheckout({ currentUser, onNavigate, onRequireAuth }:
       <div className="bg-white rounded-2xl shadow-2xl overflow-hidden text-slate-800">
         <div className="bg-[#ff6b00] text-white px-6 py-4 flex items-center justify-between">
           <span className="font-bold tracking-tight">Pago seguro</span>
-          <span className="flex items-center gap-1 text-[10px] font-bold uppercase bg-white/20 px-2 py-1 rounded">
+          <span className="flex items-center gap-1 text-micro font-bold uppercase bg-white/20 px-2 py-1 rounded">
             <FlaskConical className="w-3 h-3" /> Simulación
           </span>
         </div>
@@ -71,7 +71,7 @@ export default function MockCheckout({ currentUser, onNavigate, onRequireAuth }:
                 <div className="flex items-center gap-2 text-sm text-slate-600">
                   <CreditCard className="w-4 h-4" /> 4242 4242 4242 4242 · 12/30 · 123
                 </div>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-micro text-slate-500">
                   Esta pantalla reemplaza al formulario de PayPhone mientras el negocio usa el ambiente "Simulación". No se realiza ningún cobro.
                 </p>
               </div>

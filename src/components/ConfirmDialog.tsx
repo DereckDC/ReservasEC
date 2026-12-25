@@ -50,7 +50,7 @@ export default function ConfirmDialog({
 
   const confirmClass =
     tone === 'danger'
-      ? 'bg-red-500 hover:bg-red-600 text-white'
+      ? 'bg-red-600 hover:bg-red-700 text-white'
       : 'bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115]';
 
   return (
@@ -63,7 +63,7 @@ export default function ConfirmDialog({
         {children && <div className="text-xs text-[#e2e8f0]/75 leading-relaxed space-y-2">{children}</div>}
         {inputLabel && (
           <label className="block space-y-1.5">
-            <span className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">{inputLabel}</span>
+            <span className="block text-micro font-bold uppercase text-[#e2e8f0]/70">{inputLabel}</span>
             <input
               value={value}
               onChange={(e) => setValue(e.target.value)}

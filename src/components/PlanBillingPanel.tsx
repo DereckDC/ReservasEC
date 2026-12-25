@@ -12,7 +12,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   approved: { label: 'Aprobado', cls: 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10' },
   canceled: { label: 'Cancelado', cls: 'text-red-300 border-red-500/30 bg-red-500/10' },
   failed: { label: 'Fallido', cls: 'text-red-300 border-red-500/30 bg-red-500/10' },
-  pending: { label: 'Pendiente', cls: 'text-[#e2e8f0]/60 border-[#2d333b]' },
+  pending: { label: 'Pendiente', cls: 'text-[#e2e8f0]/70 border-[#2d333b]' },
 };
 
 const MODE_LABEL: Record<string, string> = {
@@ -94,14 +94,14 @@ export default function PlanBillingPanel() {
         <span>
           Estado actual del cobro de planes: <strong>{s.mode ? MODE_LABEL[s.mode] : 'No disponible (los negocios ven el contacto por WhatsApp)'}</strong>
         </span>
-        {s.source === 'env' && <span className="text-[#e2e8f0]/50">· credenciales tomadas de las variables del servidor</span>}
+        {s.source === 'env' && <span className="text-[#e2e8f0]/70">· credenciales tomadas de las variables del servidor</span>}
       </div>
 
       <form onSubmit={save} className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-5 space-y-4">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h3 className="text-sm font-bold flex items-center gap-2"><Wallet className="w-4 h-4 text-[#c5a059]" /> Cuenta PayPhone de ReservasEC</h3>
-            <p className="text-[11px] text-[#e2e8f0]/50 mt-1">
+            <p className="text-micro text-[#e2e8f0]/70 mt-1">
               Con esta cuenta se cobran los planes a los negocios desde "Mi Plan". Es distinta de la cuenta PayPhone de cada negocio, que cobra a sus clientes.
             </p>
           </div>
@@ -118,8 +118,8 @@ export default function PlanBillingPanel() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">Ambiente</label>
-            <select
+            <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70">Ambiente</label>
+            <select aria-label="Ambiente"
               value={form.environment}
               onChange={(e) => setForm({ ...form, environment: e.target.value as 'test' | 'live' })}
               className={inputClass}
@@ -129,8 +129,8 @@ export default function PlanBillingPanel() {
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60">Store ID</label>
-            <input
+            <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70">Store ID</label>
+            <input aria-label="Store ID"
               value={form.store_id}
               onChange={(e) => setForm({ ...form, store_id: e.target.value })}
               placeholder="De PayPhone Developer › Credenciales"
@@ -138,7 +138,7 @@ export default function PlanBillingPanel() {
             />
           </div>
           <div className="space-y-1.5 md:col-span-2">
-            <label className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60 flex items-center gap-1">
+            <label className="block text-micro font-bold uppercase text-[#e2e8f0]/70 flex items-center gap-1">
               <KeyRound className="w-3 h-3" /> Token de PayPhone
             </label>
             <input
@@ -149,7 +149,7 @@ export default function PlanBillingPanel() {
               className={inputClass}
               autoComplete="off"
             />
-            <p className="text-[10px] text-[#e2e8f0]/40">
+            <p className="text-micro text-[#e2e8f0]/70">
               El token se cifra en el servidor (AES-256) y nunca vuelve al navegador. En PayPhone Developer, en la aplicación de ReservasEC, registra el dominio{' '}
               <span className="font-mono text-[#c5a059]">{s.domain}</span> y la URL de respuesta <span className="font-mono text-[#c5a059]">{s.response_url}</span>
             </p>
@@ -158,7 +158,7 @@ export default function PlanBillingPanel() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#2d333b]">
-          <span className="text-[11px] text-[#e2e8f0]/50">
+          <span className="text-micro text-[#e2e8f0]/70">
             A los precios de los planes se les suma IVA {s.tax_rate} %.{' '}
             <a href="https://docs.payphone.app/boton-de-pago-por-redireccion" target="_blank" rel="noreferrer" className="text-[#c5a059] hover:underline inline-flex items-center gap-1">
               Guía de PayPhone <ExternalLink className="w-3 h-3" />
@@ -177,14 +177,14 @@ export default function PlanBillingPanel() {
       <section className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold">Planes cobrados</h3>
-          <div className="flex items-center gap-3 text-[11px]">
-            <span className="text-[#e2e8f0]/60">Cobrado en producción: <strong className="text-emerald-300 font-mono">{money(collected)}</strong></span>
+          <div className="flex items-center gap-3 text-micro">
+            <span className="text-[#e2e8f0]/70">Cobrado en producción: <strong className="text-emerald-300 font-mono">{money(collected)}</strong></span>
             <button onClick={load} className="text-[#c5a059] hover:underline flex items-center gap-1"><RefreshCw className="w-3 h-3" /> Actualizar</button>
           </div>
         </div>
         <div className="overflow-x-auto mt-3">
           <table className="w-full text-xs text-left">
-            <thead className="text-[10px] uppercase tracking-wider text-[#e2e8f0]/50">
+            <thead className="text-micro uppercase tracking-wider text-[#e2e8f0]/70">
               <tr>
                 <th className="py-2 pr-3">Fecha</th>
                 <th className="py-2 pr-3">Negocio</th>
@@ -201,25 +201,25 @@ export default function PlanBillingPanel() {
                   <td className="py-2 pr-3">{p.business_name}</td>
                   <td className="py-2 pr-3">
                     {p.plan_name} {p.cycle === 'annual' ? 'anual' : 'mensual'}
-                    {p.extra_professionals > 0 && <span className="block text-[10px] text-[#e2e8f0]/50">+{p.extra_professionals} profesional(es)</span>}
+                    {p.extra_professionals > 0 && <span className="block text-micro text-[#e2e8f0]/70">+{p.extra_professionals} profesional(es)</span>}
                   </td>
                   <td className="py-2 pr-3 text-right font-mono">
                     {money(p.amount)}
-                    <span className="block text-[10px] text-[#e2e8f0]/40">
+                    <span className="block text-micro text-[#e2e8f0]/70">
                       {p.environment === 'live' ? 'real' : p.environment === 'test' ? 'prueba' : 'simulado'}
                       {p.authorization_code ? ` · aut. ${p.authorization_code}` : ''}
                     </span>
                   </td>
                   <td className="py-2 pr-3">
-                    <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${(STATUS[p.status] || STATUS.pending).cls}`}>{(STATUS[p.status] || STATUS.pending).label}</span>
+                    <span className={`px-2 py-0.5 rounded-full border text-micro font-bold ${(STATUS[p.status] || STATUS.pending).cls}`}>{(STATUS[p.status] || STATUS.pending).label}</span>
                   </td>
-                  <td className="py-2 font-mono whitespace-nowrap text-[11px]">
+                  <td className="py-2 font-mono whitespace-nowrap text-micro">
                     {p.period_end ? `hasta ${new Date(p.period_end).toLocaleDateString('es-EC')}` : '—'}
                   </td>
                 </tr>
               ))}
               {data.payments.length === 0 && (
-                <tr><td colSpan={6} className="py-4 text-[#e2e8f0]/40">Aún no hay planes cobrados.</td></tr>
+                <tr><td colSpan={6} className="py-4 text-[#e2e8f0]/70">Aún no hay planes cobrados.</td></tr>
               )}
             </tbody>
           </table>

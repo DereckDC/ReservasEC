@@ -70,7 +70,7 @@ export default function Pagination({ page, totalPages, onChange, start, shown, t
 
   return (
     <nav className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2" aria-label={`Páginas de ${noun}`} id={id}>
-      <span className="text-[11px] text-[#e2e8f0]/50">
+      <span className="text-micro text-[#e2e8f0]/70">
         Mostrando {start + 1}–{start + shown} de {total} {noun}
       </span>
       <div className="flex items-center gap-1.5">
@@ -80,7 +80,7 @@ export default function Pagination({ page, totalPages, onChange, start, shown, t
         </button>
         {pages.map((p, i) =>
           p === '…' ? (
-            <span key={`gap-${i}`} className="px-1 text-xs text-[#e2e8f0]/40">…</span>
+            <span key={`gap-${i}`} className="px-1 text-xs text-[#e2e8f0]/70">…</span>
           ) : (
             <button key={p} type="button" onClick={() => go(p)} aria-label={`Página ${p}`} aria-current={p === page ? 'page' : undefined}
               className={`${btn} ${p === page ? 'bg-[#c5a059] border-[#c5a059] text-[#0f1115]' : 'bg-[#0f1115] border-[#2d333b] text-[#e2e8f0] hover:border-[#c5a059]/50'}`}>

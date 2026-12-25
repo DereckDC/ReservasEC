@@ -1,4 +1,4 @@
-# ReservasEC (ReservasEC) — Plataforma SaaS de reservas para negocios
+# ReservasEC — Plataforma SaaS de reservas para negocios
 
 Plataforma **multi-tenant** para negocios basados en citas (barberías, spas, clínicas, consultorios…):
 
@@ -96,6 +96,8 @@ Las migraciones están en `supabase/migrations/`:
 | 0006 | Autoregistro (`create_my_business`), `leads`, bucket `media` |
 | 0007 | Endurecimiento de permisos (Security Advisor) |
 | 0008 | Facturación electrónica SRI y declaraciones (`business_tax_settings`, `electronic_invoices`, `tax_declarations`, `tax_period_summary`) |
+| 0009–0016 | Sucursales y planes, abonos y saldo, mapa, margen entre citas, cobro y vencimiento de planes |
+| 0017 | Historial al quitar servicios o profesionales, saldo con IVA, privacidad de fichas y correos, recordatorios |
 
 ### Configurar PayPhone para un negocio
 1. En **PayPhone Developer**, crea la aplicación de tipo WEB. Registra el dominio y la URL de respuesta `APP_URL/pago/resultado`.

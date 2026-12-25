@@ -44,10 +44,10 @@ function rangeFor(preset: Preset): { from: string; to: string } {
 
 function Delta({ current, previous, invert = false }: { current: number; previous: number; invert?: boolean }) {
   const change = percentChange(current, previous);
-  if (change === null) return <span className="text-[10px] text-[#e2e8f0]/40">sin periodo previo</span>;
+  if (change === null) return <span className="text-micro text-[#e2e8f0]/70">sin periodo previo</span>;
   if (Math.abs(change) < 0.5) {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[10px] text-[#e2e8f0]/50">
+      <span className="inline-flex items-center gap-0.5 text-micro text-[#e2e8f0]/70">
         <Minus className="w-3 h-3" /> igual que antes
       </span>
     );
@@ -55,7 +55,7 @@ function Delta({ current, previous, invert = false }: { current: number; previou
   const good = invert ? change < 0 : change > 0;
   const Icon = change > 0 ? ArrowUpRight : ArrowDownRight;
   return (
-    <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold ${good ? 'text-emerald-400' : 'text-red-400'}`}>
+    <span className={`inline-flex items-center gap-0.5 text-micro font-semibold ${good ? 'text-emerald-400' : 'text-red-400'}`}>
       <Icon className="w-3 h-3" aria-hidden />
       {change > 0 ? '+' : ''}{change.toFixed(0)}% vs periodo anterior
     </span>
@@ -65,10 +65,10 @@ function Delta({ current, previous, invert = false }: { current: number; previou
 function Kpi({ label, value, hint, children }: { label: string; value: string; hint?: string; children?: React.ReactNode }) {
   return (
     <div className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-4 space-y-1">
-      <span className="block text-[10px] font-bold uppercase tracking-wider text-[#e2e8f0]/50">{label}</span>
+      <span className="block text-micro font-bold uppercase tracking-wider text-[#e2e8f0]/70">{label}</span>
       <span className="block font-mono font-bold text-xl text-[#e2e8f0]">{value}</span>
       {children}
-      {hint && <span className="block text-[10px] text-[#e2e8f0]/40">{hint}</span>}
+      {hint && <span className="block text-micro text-[#e2e8f0]/70">{hint}</span>}
     </div>
   );
 }
@@ -77,7 +77,7 @@ function Panel({ title, subtitle, children }: { title: string; subtitle?: string
   return (
     <section className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-4 sm:p-5">
       <h3 className="text-sm font-bold text-[#e2e8f0]">{title}</h3>
-      {subtitle && <p className="text-[11px] text-[#e2e8f0]/50 mt-0.5">{subtitle}</p>}
+      {subtitle && <p className="text-micro text-[#e2e8f0]/70 mt-0.5">{subtitle}</p>}
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -323,7 +323,7 @@ export default function AnalyticsDashboard({ businessId, branchId, showBranchBre
 
             <Panel title="Servicios más reservados">
               {metrics.by_service.length === 0 ? (
-                <p className="text-xs text-[#e2e8f0]/40">Sin citas en el periodo.</p>
+                <p className="text-xs text-[#e2e8f0]/70">Sin citas en el periodo.</p>
               ) : (
                 <ul className="space-y-2.5">
                   {metrics.by_service.slice(0, 8).map((s) => {
@@ -357,7 +357,7 @@ export default function AnalyticsDashboard({ businessId, branchId, showBranchBre
                     </div>
                   </li>
                 ))}
-                {metrics.by_status.length === 0 && <p className="text-xs text-[#e2e8f0]/40">Sin citas en el periodo.</p>}
+                {metrics.by_status.length === 0 && <p className="text-xs text-[#e2e8f0]/70">Sin citas en el periodo.</p>}
               </ul>
             </Panel>
 
@@ -393,7 +393,7 @@ export default function AnalyticsDashboard({ businessId, branchId, showBranchBre
           <Panel title="Rendimiento por profesional">
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="text-[10px] uppercase tracking-wider text-[#e2e8f0]/50">
+                <thead className="text-micro uppercase tracking-wider text-[#e2e8f0]/70">
                   <tr>
                     <th className="py-2 pr-4 font-semibold">Profesional</th>
                     <th className="py-2 pr-4 font-semibold text-right">Citas</th>
@@ -415,13 +415,13 @@ export default function AnalyticsDashboard({ businessId, branchId, showBranchBre
                     </tr>
                   ))}
                   {metrics.by_professional.length === 0 && (
-                    <tr><td colSpan={6} className="py-3 text-[#e2e8f0]/40">Sin citas en el periodo.</td></tr>
+                    <tr><td colSpan={6} className="py-3 text-[#e2e8f0]/70">Sin citas en el periodo.</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
             {metrics.rating?.count > 0 && (
-              <p className="mt-3 text-[11px] text-[#e2e8f0]/60">
+              <p className="mt-3 text-micro text-[#e2e8f0]/70">
                 Calificación promedio del periodo: <strong className="text-[#c5a059]">{Number(metrics.rating.average).toFixed(1)} / 5</strong> ({metrics.rating.count} reseñas)
               </p>
             )}

@@ -40,11 +40,17 @@ export const BALANCE_METHOD_LABELS: Record<BalancePaymentMethod, string> = {
   online: 'En línea',
 };
 
-/** Saldo que falta cobrar de una cita con abono (0 si no hay saldo pendiente). */
-export const balanceDue = (apt: Pick<Appointment, 'payment_status' | 'price_at_booking' | 'amount_paid' | 'amount_due'>) => {
+/** Lo que se cobra de verdad por un valor de la cita: suma el IVA si el precio no lo incluye. */
+export const withTax = (amount: number | string | null | undefined, apt: Pick<Appointment, 'tax_rate_added'>) => {
+  // En centavos y con la misma cuenta que computePayphoneAmounts: lo mostrado es exactamente lo cobrado
+  const cents = Math.round(Number(amount || 0) * 100);
+  return (cents + Math.round((cents * Number(apt.tax_rate_added || 0)) / 100)) / 100;
+};
+
+/** Saldo que falta cobrar de una cita con abono, IVA incluido (0 si no hay saldo pendiente). */
+export const balanceDue = (apt: Pick<Appointment, 'payment_status' | 'price_at_booking' | 'amount_due' | 'tax_rate_added'>) => {
   if (apt.payment_status !== 'deposit_paid') return 0;
-  const paid = Number(apt.amount_paid ?? apt.amount_due ?? 0);
-  return Math.max(Math.round((Number(apt.price_at_booking || 0) - paid) * 100) / 100, 0);
+  return Math.max(withTax(Number(apt.price_at_booking || 0) - Number(apt.amount_due || 0), apt), 0);
 };
 
 /** Horas tras el pago en las que el cliente puede cancelar y pedir reembolso. */

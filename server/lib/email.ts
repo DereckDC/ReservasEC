@@ -28,6 +28,9 @@ function getTransporter(): Transporter | null {
   return transporter;
 }
 
+/** ¿Hay credenciales SMTP? Sin ellas los correos solo se registran en la consola. */
+export const isMailConfigured = () => getTransporter() !== null;
+
 export interface MailAttachment {
   filename: string;
   content: string | Buffer;
@@ -154,6 +157,91 @@ export function subscriptionReceiptEmail(data: {
          ${rows.map(([k, v]) => `<tr><td style="padding:6px 12px;color:#718096;width:190px">${escapeHtml(k)}</td><td style="padding:6px 12px;color:#2d3748"><strong>${escapeHtml(v)}</strong></td></tr>`).join('')}
        </table>
        <p style="font-size:13px;color:#4a5568">Puedes ver el historial de pagos en tu panel, en <strong>Mi Plan</strong>.</p>`,
+    ),
+  };
+}
+
+const button = (url: string, label: string) =>
+  `<p style="text-align:center;margin:24px 0"><a href="${escapeHtml(url)}" style="background:#c5a059;color:#0f1115;font-weight:bold;text-decoration:none;padding:12px 22px;border-radius:8px;display:inline-block">${escapeHtml(label)}</a></p>`;
+
+/** Aviso de que la prueba gratuita está por terminar. */
+export function trialEndingEmail(data: { businessName: string; trialEnd: string; daysLeft: number; url: string }) {
+  const when = data.daysLeft > 1 ? `termina en ${data.daysLeft} días` : data.daysLeft === 1 ? 'termina mañana' : 'termina hoy';
+  return {
+    subject: `Tu prueba gratuita de ReservasEC ${when}`,
+    html: layout(
+      'Fin de tu prueba gratuita',
+      `<p style="font-size:15px;margin-top:0">Hola,</p>
+       <p style="font-size:14px;color:#4a5568">La prueba gratuita de <strong>${escapeHtml(data.businessName)}</strong> ${when} (${escapeHtml(fmtDate(data.trialEnd))}).
+       Desde ese momento tu página deja de mostrarse y de recibir reservas en línea, hasta que elijas un plan.</p>
+       <p style="font-size:14px;color:#4a5568">Tus citas, clientes y servicios se conservan. Puedes elegir tu plan en <strong>Mi Plan</strong>.</p>
+       ${button(data.url, 'Elegir mi plan')}`,
+    ),
+  };
+}
+
+/** Recordatorio al cliente, el día anterior a su cita. */
+export function appointmentReminderEmail(data: {
+  clientName: string;
+  businessName: string;
+  serviceName: string;
+  professionalName: string;
+  date: string;
+  startTime: string;
+  address: string;
+  phone: string;
+  pending: boolean;
+  cancellationHours: number;
+  url: string;
+}) {
+  const [y, m, d] = data.date.split('-').map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Guayaquil' });
+  const time = data.startTime.slice(0, 5);
+  const rows: [string, string][] = [
+    ['Servicio', data.serviceName],
+    ['Profesional', data.professionalName],
+    ['Fecha', day],
+    ['Hora', time],
+  ];
+  if (data.address) rows.push(['Dirección', data.address]);
+  if (data.phone) rows.push(['Teléfono', data.phone]);
+  return {
+    subject: `Recordatorio: mañana a las ${time} en ${data.businessName}`,
+    html: layout(
+      'Recordatorio de tu cita',
+      `<p style="font-size:15px;margin-top:0">Hola <strong>${escapeHtml(data.clientName)}</strong>,</p>
+       <p style="font-size:14px;color:#4a5568">Mañana tienes una cita en <strong>${escapeHtml(data.businessName)}</strong>${data.pending ? ' (el negocio aún debe confirmarla)' : ''}:</p>
+       <table style="width:100%;font-size:14px;border-collapse:collapse;background:#f8fafc;border-left:4px solid #c5a059">
+         ${rows.map(([k, v]) => `<tr><td style="padding:6px 12px;color:#718096;width:140px">${escapeHtml(k)}</td><td style="padding:6px 12px;color:#2d3748"><strong>${escapeHtml(v)}</strong></td></tr>`).join('')}
+       </table>
+       <p style="font-size:13px;color:#4a5568;margin-top:16px">${data.cancellationHours > 0 ? `Puedes cancelar en línea hasta ${data.cancellationHours} h antes; después, contacta al negocio.` : 'Si no puedes asistir, cancela para liberar el horario.'}</p>
+       ${button(data.url, 'Ver mis reservas')}`,
+    ),
+  };
+}
+
+/** Enlace para crear una contraseña nueva. */
+export function passwordRecoveryEmail(url: string) {
+  return {
+    subject: 'Crea una contraseña nueva en ReservasEC',
+    html: layout(
+      'Recuperar tu cuenta',
+      `<p style="font-size:15px;margin-top:0">Hola,</p>
+       <p style="font-size:14px;color:#4a5568">Recibimos un pedido para cambiar la contraseña de tu cuenta. El enlace sirve una sola vez y vence en una hora.</p>
+       ${button(url, 'Crear contraseña nueva')}
+       <p style="font-size:13px;color:#4a5568">Si no fuiste tú, ignora este correo: tu contraseña no cambia.</p>`,
+    ),
+  };
+}
+
+/** Aviso al negocio: PayPhone aprobó un cobro que no coincide con lo esperado. */
+export function paymentReviewEmail(data: { reference: string; expected: number; received: number }) {
+  return {
+    subject: 'Revisa un pago de PayPhone que no coincide',
+    html: layout(
+      'Pago por revisar',
+      `<p style="font-size:14px;margin-top:0;color:#4a5568">PayPhone aprobó un cobro de <strong>$${data.received.toFixed(2)}</strong>, pero se esperaba <strong>$${data.expected.toFixed(2)}</strong>.
+       La cita no se confirmó automáticamente. Busca la transacción <strong>${escapeHtml(data.reference)}</strong> en PayPhone Business y decide si la aceptas o la reembolsas.</p>`,
     ),
   };
 }

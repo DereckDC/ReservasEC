@@ -5,6 +5,9 @@ import BusinessDetail from './components/BusinessDetail';
 import { db, isSupabaseConfigured, supabase } from './lib/db';
 import { useSeo } from './lib/seo';
 import { HOME_SEO, LANDING_SEO } from './content/landing';
+import { LEGAL_DOCUMENTS } from './content/legal';
+import { showNotice } from './lib/dialogs';
+import DialogHost from './components/DialogHost';
 import { Profile, Business } from './types';
 
 // Carga diferida: los paneles privados (gráficos, PDF, facturación) no pesan en el portal público
@@ -14,11 +17,13 @@ const ClientAppointments = lazy(() => import('./components/ClientAppointments'))
 const LandingNegocios = lazy(() => import('./components/LandingNegocios'));
 const PaymentResult = lazy(() => import('./components/PaymentResult'));
 const PlanPaymentResult = lazy(() => import('./components/PlanPaymentResult'));
+const LegalPage = lazy(() => import('./components/LegalPage'));
+const ResetPassword = lazy(() => import('./components/ResetPassword'));
 const MockCheckout = lazy(() => import('./components/MockCheckout'));
 
 const ViewFallback = () => (
   <div className="max-w-7xl mx-auto px-4 py-24 text-center">
-    <span className="font-mono text-xs text-slate-400">Cargando…</span>
+    <span className="font-mono text-xs text-slate-600">Cargando…</span>
   </div>
 );
 
@@ -33,7 +38,18 @@ const STATIC_ROUTES: Record<string, string> = {
   'pago/resultado': 'payment-result', // ruta anterior
   'pago/simulado': 'payment-mock',
   'plan/respuesta': 'plan-result',
+  privacidad: 'legal:privacidad',
+  terminos: 'legal:terminos',
+  restablecer: 'reset-password',
 };
+
+/** Token del correo "Olvidé mi contraseña" (#token=…). Se lee una vez y se quita de la barra de direcciones. */
+const recoveryToken = (() => {
+  if (window.location.pathname.replace(/\/$/, '') !== '/restablecer') return null;
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('token');
+  if (window.location.hash) window.history.replaceState(null, '', '/restablecer');
+  return token;
+})();
 import { AlertCircle, ShieldAlert, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -87,7 +103,7 @@ export default function App() {
 
     if (path === 'admin') {
       if (!activeUser || (activeUser.role !== 'admin' && activeUser.role !== 'branch_admin' && activeUser.role !== 'superadmin' && activeUser.role !== 'professional')) {
-        alert("Acceso Denegado\nNo cuentas con privilegios de Administrador de Negocio ni Súper Administrador.");
+        showNotice("No tienes permiso para entrar a esa sección.", 'error');
         window.history.replaceState({ view: 'catalog' }, '', '/');
         setCurrentView('catalog');
         return;
@@ -98,7 +114,7 @@ export default function App() {
 
     if (path === 'superadmin') {
       if (!activeUser || activeUser.role !== 'superadmin') {
-        alert("Acceso Denegado\nNo cuentas con privilegios de Súper Administrador Global.");
+        showNotice("No tienes permiso para entrar a esa sección.", 'error');
         window.history.replaceState({ view: 'catalog' }, '', '/');
         setCurrentView('catalog');
         return;
@@ -315,12 +331,12 @@ export default function App() {
   const handleNavigate = (view: string) => {
     // Si intentan ir a admin y no tienen privilegios, alertar y desviar
     if (view === 'admin' && (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'branch_admin' && currentUser.role !== 'superadmin' && currentUser.role !== 'professional'))) {
-      alert("Acceso Denegado\nNo cuentas con privilegios de Administrador ni Profesional.");
+      showNotice("No tienes permiso para entrar a esa sección.", 'error');
       view = 'catalog';
     }
     // Si intentan ir a superadmin y no tienen privilegios, alertar y desviar
     if (view === 'superadmin' && (!currentUser || currentUser.role !== 'superadmin')) {
-      alert("Acceso Denegado\nNo cuentas con privilegios de Súper Administrador Global.");
+      showNotice("No tienes permiso para entrar a esa sección.", 'error');
       view = 'catalog';
     }
 
@@ -339,6 +355,8 @@ export default function App() {
       newPath = '/my-appointments';
     } else if (view === 'landing') {
       newPath = '/negocios';
+    } else if (view.startsWith('legal:')) {
+      newPath = `/${view.split(':')[1]}`;
     } else if (view.startsWith('business:')) {
       const slug = view.split(':')[1];
       newPath = `/${slug}`;
@@ -350,7 +368,7 @@ export default function App() {
   };
 
   /** Abre el modal de acceso del Header (login o registro). */
-  const openAuthModal = (mode: 'login' | 'signup' = 'login') => {
+  const openAuthModal = (mode: 'login' | 'signup' | 'recover' = 'login') => {
     window.dispatchEvent(new CustomEvent('reservasec:open-auth', { detail: { mode } }));
   };
 
@@ -365,15 +383,18 @@ export default function App() {
   };
 
   // SEO en navegaciones internas (la primera carga ya viene del servidor). La página del negocio gestiona la suya.
+  const legalDoc = currentView.startsWith('legal:') ? LEGAL_DOCUMENTS[currentView.split(':')[1]] : null;
   useSeo(
-    currentView === 'catalog'
+    legalDoc
+      ? { title: `${legalDoc.title} | ReservasEC`, description: legalDoc.description, path: legalDoc.path }
+      : currentView === 'catalog'
       ? { title: HOME_SEO.title, description: HOME_SEO.description, path: '/' }
       : currentView === 'landing'
         ? { title: LANDING_SEO.title, description: LANDING_SEO.description, path: '/negocios' }
         : { title: 'ReservasEC', noindex: true, skip: currentView.startsWith('business:') }
   );
 
-  const STATIC_VIEWS = ['landing', 'payment-result', 'payment-mock', 'plan-result'];
+  const STATIC_VIEWS = ['landing', 'payment-result', 'payment-mock', 'plan-result', 'reset-password', 'legal:privacidad', 'legal:terminos'];
   const sidebarOpenOffsetClass = (showSidebar && !isMobile) ? "sm:pl-[320px]" : "pl-0";
 
   return (
@@ -397,7 +418,7 @@ export default function App() {
       <main className="flex-grow pb-16">
         {loading && !STATIC_VIEWS.includes(currentView) ? (
           <div className="max-w-7xl mx-auto px-4 py-24 text-center">
-            <span className="font-mono text-xs text-slate-400">Cargando…</span>
+            <span className="font-mono text-xs text-slate-600">Cargando…</span>
           </div>
         ) : (
           <Suspense fallback={<ViewFallback />}>
@@ -419,6 +440,23 @@ export default function App() {
                 onBusinessCreated={async () => {
                   await refreshCurrentUser();
                   goToAdminPanel('info');
+                }}
+              />
+            )}
+
+            {legalDoc && <LegalPage document={legalDoc} onBack={() => handleNavigate('catalog')} />}
+
+            {currentView === 'reset-password' && (
+              <ResetPassword
+                token={recoveryToken}
+                onDone={async () => {
+                  handleNavigate('catalog');
+                  await refreshCurrentUser();
+                  showNotice('Contraseña guardada. Ya iniciaste sesión.', 'success');
+                }}
+                onRequestNew={() => {
+                  handleNavigate('catalog');
+                  openAuthModal('recover');
                 }}
               />
             )}
@@ -510,12 +548,28 @@ export default function App() {
 
       {/* Footer Minimalista */}
       <footer className="bg-white border-t border-slate-200 py-6" id="app-footer">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-center items-center">
-          <p className="text-xs text-black font-bold text-center">
-            &copy; 2026 ReservasEC - Maqyasoft
-          </p>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-center items-center gap-x-6 gap-y-3 text-sm text-slate-700">
+          <p className="font-semibold text-center">&copy; 2026 ReservasEC - Maqyasoft</p>
+          <nav className="flex gap-6" aria-label="Información legal">
+            {Object.entries(LEGAL_DOCUMENTS).map(([key, doc]) => (
+              <a
+                key={key}
+                href={doc.path}
+                onClick={(e) => {
+                  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+                  e.preventDefault();
+                  handleNavigate(`legal:${key}`);
+                }}
+                className="py-1 underline underline-offset-4 hover:text-slate-950"
+              >
+                {doc.title}
+              </a>
+            ))}
+          </nav>
         </div>
       </footer>
+
+      <DialogHost />
 
       {/* Modal de Alerta de Ruta de Establecimiento Inexistente */}
       <AnimatePresence>
@@ -533,14 +587,14 @@ export default function App() {
               </div>
 
               <div className="space-y-1.5">
-                <h3 className="font-display font-bold text-base text-white">Establecimiento No Encontrado</h3>
-                <p className="text-xs text-[#e2e8f0]/60 leading-relaxed">
-                  El negocio con el identificador <span className="font-mono text-[#c5a059] bg-[#1c2128] px-1.5 py-0.5 rounded border border-[#2d333b]">"{routeError}"</span> no está registrado o no se encuentra activo.
+                <h3 className="font-display font-bold text-base text-white">No encontramos esa página</h3>
+                <p className="text-xs text-[#e2e8f0]/70 leading-relaxed">
+                  La dirección <span className="font-mono text-[#c5a059] bg-[#1c2128] px-1.5 py-0.5 rounded border border-[#2d333b]">"{routeError}"</span> no existe o el negocio no está recibiendo reservas.
                 </p>
               </div>
 
-              <p className="text-[10px] text-[#e2e8f0]/40 bg-[#1c2128]/50 p-2.5 rounded-lg border border-[#2d333b]/50">
-                Al presionar aceptar, serás redireccionado al catálogo de negocios de ReservasEC para explorar todos nuestros establecimientos y servicios.
+              <p className="text-micro text-[#e2e8f0]/70 bg-[#1c2128]/50 p-2.5 rounded-lg border border-[#2d333b]/50">
+                Puedes buscar otros negocios en el catálogo.
               </p>
 
               <button
@@ -550,7 +604,7 @@ export default function App() {
                 }}
                 className="w-full bg-[#c5a059] hover:bg-[#b08d4a] active:bg-[#9c7d41] text-[#0f1115] font-bold text-xs py-3 rounded-xl transition-all cursor-pointer shadow-lg hover:shadow-[#c5a059]/10"
               >
-                Aceptar
+                Ver el catálogo
               </button>
             </motion.div>
           </div>
@@ -573,14 +627,14 @@ export default function App() {
               </div>
 
               <div className="space-y-2">
-                <h3 className="font-display font-bold text-lg text-white">Sesión Cerrada por Inactividad</h3>
+                <h3 className="font-display font-bold text-lg text-white">Cerramos tu sesión</h3>
                 <p className="text-xs text-[#e2e8f0]/75 leading-relaxed">
                   Por tu seguridad y para proteger la confidencialidad de tu información, tu sesión ha sido cerrada automáticamente después de <span className="font-bold text-amber-400">15 minutos</span> sin interacción.
                 </p>
               </div>
 
-              <div className="text-[11px] text-[#e2e8f0]/50 bg-[#1c2128]/60 p-3 rounded-lg border border-[#2d333b]/50">
-                Hemos restablecido la sesión de forma segura y recargado la aplicación. Por favor, inicia sesión de nuevo si necesitas continuar gestionando tus citas.
+              <div className="text-micro text-[#e2e8f0]/70 bg-[#1c2128]/60 p-3 rounded-lg border border-[#2d333b]/50">
+                Vuelve a iniciar sesión para continuar.
               </div>
 
               <button

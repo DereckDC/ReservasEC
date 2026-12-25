@@ -55,7 +55,7 @@ function Stepper({ steps, top, onBack, backLabel }: { steps: StepItem[]; top: nu
         onClick={onBack}
         aria-label={backLabel}
         title={backLabel}
-        className="shrink-0 flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 bg-[#0f1115] border border-[#2d333b] hover:border-[#c5a059] text-[#e2e8f0]/80 hover:text-[#c5a059] text-[10px] font-bold uppercase tracking-wider transition-colors"
+        className="shrink-0 flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 bg-[#0f1115] border border-[#2d333b] hover:border-[#c5a059] text-[#e2e8f0]/80 hover:text-[#c5a059] text-micro font-bold uppercase tracking-wider transition-colors"
         id="detail-back-btn"
       >
         <ArrowLeft className="w-4 h-4 text-[#c5a059]" />
@@ -78,22 +78,22 @@ function Stepper({ steps, top, onBack, backLabel }: { steps: StepItem[]; top: nu
                 title={st.done && st.onClick ? `Cambiar ${st.label.toLowerCase()}` : undefined}
               >
                 <span
-                  className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[11px] font-bold border ${
+                  className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-micro font-bold border ${
                     st.done
                       ? 'bg-[#c5a059] border-[#c5a059] text-[#0f1115]'
                       : current
                         ? 'border-[#c5a059] text-[#c5a059]'
-                        : 'border-[#2d333b] text-[#e2e8f0]/35'
+                        : 'border-[#2d333b] text-[#e2e8f0]/70'
                   }`}
                   aria-hidden="true"
                 >
                   {st.done ? <Check className="w-3.5 h-3.5" /> : i + 1}
                 </span>
                 <span className="min-w-0">
-                  <span className={`block truncate text-[10px] font-bold uppercase tracking-wider ${st.done || current ? 'text-[#e2e8f0]/80' : 'text-[#e2e8f0]/35'}`}>
+                  <span className={`block truncate text-micro font-bold uppercase tracking-wider ${st.done || current ? 'text-[#e2e8f0]/80' : 'text-[#e2e8f0]/70'}`}>
                     {st.label}
                   </span>
-                  <span className={`block text-[11px] truncate max-w-[110px] first-letter:uppercase ${st.value ? 'text-[#c5a059]' : 'text-[#e2e8f0]/25'}`}>
+                  <span className={`block text-micro truncate max-w-[110px] first-letter:uppercase ${st.value ? 'text-[#c5a059]' : 'text-[#e2e8f0]/70'}`}>
                     {st.value || (current ? 'Elige…' : '—')}
                   </span>
                 </span>
@@ -363,7 +363,7 @@ export default function BusinessDetail({
             db.getBranches(data.id),
           ]);
           const activeBranches = brs.filter((b) => b.is_active);
-          setAllServices(srvs);
+          setAllServices(srvs.filter((s) => s.is_active !== false));
           setProfessionals(profs);
           setBranches(activeBranches);
           const [bs, sch] = await Promise.all([
@@ -409,7 +409,7 @@ export default function BusinessDetail({
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
-        <span className="font-mono text-sm text-[#c5a059] animate-pulse">Cargando detalles de la empresa...</span>
+        <span className="font-mono text-sm text-[#7d5f1f] animate-pulse">Cargando negocio…</span>
       </div>
     );
   }
@@ -531,10 +531,10 @@ export default function BusinessDetail({
                 </div>
               )}
               <div className="min-w-0 space-y-1.5">
-                <span className="inline-block bg-[#c5a059] text-[#0f1115] text-[9px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">{business.category}</span>
+                <span className="inline-block bg-[#c5a059] text-[#0f1115] text-micro font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">{business.category}</span>
                 <h1 className="font-display italic font-bold text-2xl sm:text-3xl leading-tight text-[#c5a059]">{business.name}</h1>
                 <div className={`${showInfo ? 'block' : 'hidden sm:block'} space-y-2.5`}>
-                  <p className="text-xs text-[#e2e8f0]/60 max-w-2xl">{business.description}</p>
+                  <p className="text-xs text-[#e2e8f0]/70 max-w-2xl">{business.description}</p>
                   {contactChips}
                 </div>
               </div>
@@ -556,21 +556,21 @@ export default function BusinessDetail({
         <section className="bg-[#1c2128] border border-[#2d333b] rounded-2xl px-4 py-3 shadow-lg" aria-label={business.name}>
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <span className="block text-[9px] font-bold uppercase tracking-wider text-[#e2e8f0]/40 truncate">{business.category}</span>
+              <span className="block text-micro font-bold uppercase tracking-wider text-[#e2e8f0]/70 truncate">{business.category}</span>
               <h1 className="font-display italic font-bold text-lg leading-tight text-[#c5a059] truncate">{business.name}</h1>
             </div>
             <button
               type="button"
               onClick={() => setShowInfo((v) => !v)}
               aria-expanded={showInfo}
-              className="shrink-0 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider bg-white/5 border border-[#2d333b] hover:border-[#c5a059]/50 text-[#e2e8f0] px-3 py-2 rounded-lg"
+              className="shrink-0 inline-flex items-center gap-1.5 text-micro font-bold uppercase tracking-wider bg-white/5 border border-[#2d333b] hover:border-[#c5a059]/50 text-[#e2e8f0] px-3 py-2 rounded-lg"
             >
               <Info className="w-3.5 h-3.5 text-[#c5a059]" /> {showInfo ? 'Ocultar' : 'Info'}
             </button>
           </div>
           {showInfo && (
             <div className="mt-3 pt-3 border-t border-[#2d333b] space-y-3 animate-in fade-in duration-200">
-              <p className="text-xs text-[#e2e8f0]/60">{business.description}</p>
+              <p className="text-xs text-[#e2e8f0]/70">{business.description}</p>
               {contactChips}
               {certButton}
             </div>
@@ -609,13 +609,13 @@ export default function BusinessDetail({
                           <span className={`font-bold text-sm ${active ? 'text-[#c5a059]' : 'text-[#e2e8f0]'}`}>{br.name}</span>
                           <span className="flex items-center gap-1.5 shrink-0">
                             {br.id === nearestId && (
-                              <span className="text-[9px] font-bold uppercase tracking-wide bg-sky-400/15 text-sky-300 border border-sky-400/30 px-2 py-0.5 rounded-full">Más cercana</span>
+                              <span className="text-micro font-bold uppercase tracking-wide bg-sky-400/15 text-sky-300 border border-sky-400/30 px-2 py-0.5 rounded-full">Más cercana</span>
                             )}
-                            {km !== undefined && <span className="text-[10px] font-mono text-[#e2e8f0]/60">{formatDistance(km)}</span>}
+                            {km !== undefined && <span className="text-micro font-mono text-[#e2e8f0]/70">{formatDistance(km)}</span>}
                             {active && <Check className="w-4 h-4 text-[#c5a059]" />}
                           </span>
                         </span>
-                        <span className="mt-1 flex items-start gap-1.5 text-xs text-[#e2e8f0]/60">
+                        <span className="mt-1 flex items-start gap-1.5 text-xs text-[#e2e8f0]/70">
                           <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#c5a059]/70" />
                           {br.address}
                         </span>
@@ -637,7 +637,7 @@ export default function BusinessDetail({
                     />
                   </Suspense>
                 ) : (
-                  <div className="h-40 rounded-xl border border-dashed border-[#2d333b] bg-[#0f1115] flex items-center justify-center text-center text-xs text-[#e2e8f0]/50 p-4">
+                  <div className="h-40 rounded-xl border border-dashed border-[#2d333b] bg-[#0f1115] flex items-center justify-center text-center text-xs text-[#e2e8f0]/70 p-4">
                     Este negocio aún no ubicó sus sucursales en el mapa.
                   </div>
                 )}
@@ -678,7 +678,7 @@ export default function BusinessDetail({
                 )}
                 {locationError && <p className="text-xs text-amber-300" role="status">{locationError}</p>}
                 {mapPoints.length > 0 && !userLocation && !locationError && (
-                  <p className="text-[10px] text-[#e2e8f0]/40">Tu ubicación solo se usa en este dispositivo para calcular distancias; no se guarda.</p>
+                  <p className="text-micro text-[#e2e8f0]/70">Tu ubicación solo se usa en este dispositivo para calcular distancias; no se guarda.</p>
                 )}
               </div>
             </div>
@@ -700,12 +700,12 @@ export default function BusinessDetail({
       {activeStep === 'service' && (
       <section ref={serviceStepRef} className="bg-[#1c2128] border border-[#2d333b] rounded-2xl p-5 sm:p-6 space-y-4 animate-in fade-in duration-200" aria-label="Servicio">
         <h3 className="font-display italic font-bold text-lg text-[#c5a059]">
-          Elige un servicio{multiBranch && selectedBranch ? <span className="not-italic font-sans font-normal text-xs text-[#e2e8f0]/50"> · {selectedBranch.name}</span> : null}
+          Elige un servicio{multiBranch && selectedBranch ? <span className="not-italic font-sans font-normal text-xs text-[#e2e8f0]/70"> · {selectedBranch.name}</span> : null}
         </h3>
 
         {(
           services.length === 0 ? (
-            <div className="text-center py-12 text-[#e2e8f0]/40 bg-[#1c2128] border border-dashed border-[#2d333b] rounded-2xl">
+            <div className="text-center py-12 text-[#e2e8f0]/70 bg-[#1c2128] border border-dashed border-[#2d333b] rounded-2xl">
               <Briefcase className="w-10 h-10 mx-auto mb-2 text-[#2d333b]" />
               <span className="text-xs font-semibold">
                 {multiBranch ? 'Esta sucursal aún no tiene servicios publicados. Prueba con otra sucursal.' : 'Este negocio aún no tiene servicios publicados.'}
@@ -741,13 +741,13 @@ export default function BusinessDetail({
                             className="w-full h-full object-cover opacity-80"
                           />
                         ) : (
-                          <div className="w-full h-full bg-gradient-to-br from-[#16191f] to-[#0f1115] flex flex-col items-center justify-center text-[#e2e8f0]/30 p-4">
+                          <div className="w-full h-full bg-gradient-to-br from-[#16191f] to-[#0f1115] flex flex-col items-center justify-center text-[#e2e8f0]/70 p-4">
                             <ImageIcon className="w-8 h-8 text-[#c5a059]/40 mb-1" />
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#c5a059]/60">Sin foto de servicio</span>
+                            <span className="text-micro font-bold uppercase tracking-wider text-[#c5a059]/60">Sin foto de servicio</span>
                           </div>
                         )}
                         {isSelected && (
-                          <div className="absolute top-2 right-2 bg-[#c5a059] text-[#0f1115] text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5 uppercase tracking-wide shadow-md">
+                          <div className="absolute top-2 right-2 bg-[#c5a059] text-[#0f1115] text-micro font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5 uppercase tracking-wide shadow-md">
                             <Check className="w-2.5 h-2.5" /> Seleccionado
                           </div>
                         )}
@@ -759,14 +759,14 @@ export default function BusinessDetail({
                         <h4 className="font-display italic font-bold text-base text-[#e2e8f0] group-hover:text-[#c5a059] transition-colors leading-snug">
                           {srv.name}
                         </h4>
-                        <p className="text-xs text-[#e2e8f0]/60 line-clamp-2 leading-relaxed min-h-[32px]">{srv.description}</p>
+                        <p className="text-xs text-[#e2e8f0]/70 line-clamp-2 leading-relaxed min-h-[32px]">{srv.description}</p>
                       </div>
                     </div>
 
                     {/* Pie de la Tarjeta con Precio y Duración */}
                     <div className="p-4 border-t border-[#2d333b] bg-[#0f1115]/30 flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="flex items-center gap-1 text-[10px] text-[#e2e8f0]/50 font-mono">
+                        <div className="flex items-center gap-1 text-micro text-[#e2e8f0]/70 font-mono">
                           <Clock className="w-3.5 h-3.5 text-[#c5a059]/70" />
                           <span>{srv.duration_minutes} min</span>
                         </div>
@@ -777,7 +777,7 @@ export default function BusinessDetail({
                         </span>
                         <button
                           type="button"
-                          className={`text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg border transition-all cursor-pointer ${
+                          className={`text-micro font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg border transition-all cursor-pointer ${
                             isSelected
                               ? 'bg-[#c5a059] border-[#c5a059] text-[#0f1115]'
                               : 'bg-[#0f1115] border-[#2d333b] text-[#e2e8f0] hover:bg-white/5'
@@ -840,11 +840,11 @@ export default function BusinessDetail({
             <div className="bg-[#0f1115] border-b border-[#2d333b] p-6 flex justify-between items-start">
               <div>
                 <h3 className="font-display italic font-bold text-lg leading-tight text-[#c5a059]">Certificaciones Profesionales</h3>
-                <p className="text-[#e2e8f0]/60 text-xs mt-0.5">{business.name}</p>
+                <p className="text-[#e2e8f0]/70 text-xs mt-0.5">{business.name}</p>
               </div>
               <button
                 onClick={() => setShowCertModal(false)}
-                className="text-[#e2e8f0]/60 hover:text-[#e2e8f0] text-xs font-semibold border border-[#2d333b] px-2.5 py-1 rounded-md bg-white/5 transition-colors cursor-pointer"
+                className="text-[#e2e8f0]/70 hover:text-[#e2e8f0] text-xs font-semibold border border-[#2d333b] px-2.5 py-1 rounded-md bg-white/5 transition-colors cursor-pointer"
               >
                 Cerrar
               </button>
@@ -853,7 +853,7 @@ export default function BusinessDetail({
             {/* Contenido Modal */}
             <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
               {(!business.certificates || business.certificates.length === 0) ? (
-                <div className="text-center py-8 text-[#e2e8f0]/40">
+                <div className="text-center py-8 text-[#e2e8f0]/70">
                   <Award className="w-12 h-12 text-[#2d333b] mx-auto mb-2" />
                   <span className="text-xs font-semibold">Este negocio aún no cuenta con certificados registrados por el administrador.</span>
                 </div>
@@ -870,10 +870,10 @@ export default function BusinessDetail({
                         </h4>
                         <span className="block text-xs text-[#e2e8f0]/70 mt-1 font-medium">{cert.institution}</span>
                         <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                          <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5">
+                          <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-micro font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5">
                             <Check className="w-3 h-3" /> Verificado por ReservasEC
                           </span>
-                          <span className="text-[10px] text-[#e2e8f0]/40 font-mono font-medium">Año: {cert.year}</span>
+                          <span className="text-micro text-[#e2e8f0]/70 font-mono font-medium">Año: {cert.year}</span>
                         </div>
                         {cert.file_url && (
                           <div className="mt-3 pt-2.5 border-t border-[#2d333b]/40">
@@ -927,8 +927,8 @@ export default function BusinessDetail({
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold text-[#c5a059] uppercase tracking-wider">Catálogo del Establecimiento</span>
-                  <span className="text-[10px] font-mono bg-[#1c2128] border border-[#2d333b] text-[#e2e8f0]/80 px-2 py-0.5 rounded-md">
+                  <span className="text-micro font-bold text-[#c5a059] uppercase tracking-wider">Catálogo del Establecimiento</span>
+                  <span className="text-micro font-mono bg-[#1c2128] border border-[#2d333b] text-[#e2e8f0]/80 px-2 py-0.5 rounded-md">
                     {galleryViewMode === 'carousel' ? `${galleryModalIndex + 1} de ${allPhotos.length}` : `${allPhotos.length} fotos totales`}
                   </span>
                 </div>
@@ -1050,7 +1050,7 @@ export default function BusinessDetail({
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80 group-hover:opacity-100 transition-opacity" />
-                    <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between text-[10px]">
+                    <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between text-micro">
                       <span className="font-bold text-[#e2e8f0] bg-black/60 px-2 py-0.5 rounded">
                         {pIdx === 0 ? 'Portada' : `Foto ${pIdx + 1}`}
                       </span>
@@ -1088,7 +1088,7 @@ export default function BusinessDetail({
                     className="w-full h-full object-cover"
                   />
                   {tIdx === 0 && (
-                    <span className="absolute bottom-0 inset-x-0 bg-[#c5a059] text-[#0f1115] text-[7px] font-bold text-center uppercase tracking-tighter">
+                    <span className="absolute bottom-0 inset-x-0 bg-[#c5a059] text-[#0f1115] text-micro font-bold text-center uppercase tracking-tighter">
                       Portada
                     </span>
                   )}

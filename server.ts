@@ -4,6 +4,8 @@ import express from 'express';
 import { createApp } from './server/app.js';
 import { env } from './server/env.js';
 import { runTaxJob } from './server/lib/sri/declaraciones.js';
+import { runAppointmentReminders } from './server/lib/reminders.js';
+import { runSubscriptionJob } from './server/routes/subscriptions.js';
 import { renderPage } from './server/seo.js';
 
 /** Rutas que corresponden a la SPA (no API, no archivos estáticos). */
@@ -57,7 +59,11 @@ async function startServer() {
     const runJob = () =>
       runTaxJob()
         .then((r) => console.log(`[SRI] tarea diaria: ${r.businesses} negocios, ${r.invoicesRetried} facturas reintentadas, ${r.reminders} recordatorios${r.errors.length ? `, errores: ${r.errors.join('; ')}` : ''}`))
-        .catch((e) => console.warn('[SRI] tarea diaria falló:', e.message || e));
+        .catch((e) => console.warn('[SRI] tarea diaria falló:', e.message || e))
+        .then(() => runSubscriptionJob())
+        .then(() => runAppointmentReminders())
+        .then((r) => console.log(`[Citas] recordatorios enviados: ${r.sent}`))
+        .catch((e) => console.warn('[Tareas] planes o recordatorios fallaron:', e.message || e));
     setTimeout(runJob, 60_000);
     setInterval(runJob, 12 * 3600_000);
   });

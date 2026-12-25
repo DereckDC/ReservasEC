@@ -5,6 +5,11 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Playfair Display", Georgia, serif;
   --font-mono: "JetBrains Mono", monospace;
+  /* Tamaño mínimo de toda la app: nada por debajo de 11px */
+  --text-micro: 11px;
+  --text-micro--line-height: 1.45;
+  /* 12px reales: con la escala general del 90% quedaba en 10.8px */
+  --text-xs: 0.834rem;
 }
 
 /* Escala general de la interfaz: Tailwind usa rem, así que 90% reduce

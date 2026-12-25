@@ -29,9 +29,9 @@ describe('utilidades de formato', () => {
 describe('saldo pendiente de citas con abono', () => {
   it('calcula lo que falta pagar solo cuando hay abono', async () => {
     const { balanceDue } = await import('../src/lib/format');
-    expect(balanceDue({ payment_status: 'deposit_paid', price_at_booking: 18, amount_paid: 9 })).toBe(9);
-    expect(balanceDue({ payment_status: 'deposit_paid', price_at_booking: 25, amount_paid: 12.5 })).toBe(12.5);
-    expect(balanceDue({ payment_status: 'paid', price_at_booking: 18, amount_paid: 18 })).toBe(0);
+    expect(balanceDue({ payment_status: 'deposit_paid', price_at_booking: 18, amount_due: 9 })).toBe(9);
+    expect(balanceDue({ payment_status: 'deposit_paid', price_at_booking: 25, amount_due: 12.5 })).toBe(12.5);
+    expect(balanceDue({ payment_status: 'paid', price_at_booking: 18, amount_due: 9 })).toBe(0);
     expect(balanceDue({ payment_status: 'not_required', price_at_booking: 18 })).toBe(0);
   });
 });

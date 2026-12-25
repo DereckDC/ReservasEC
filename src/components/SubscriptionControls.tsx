@@ -11,7 +11,7 @@ const STATUS_LABELS: Record<SubscriptionStatus, string> = {
   canceled: 'Cancelado',
 };
 
-const selectClass = 'w-full text-[11px] bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-1.5';
+const selectClass = 'w-full text-micro bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-1.5';
 const toDateInput = (iso?: string | null) => (iso ? iso.slice(0, 10) : '');
 const addDays = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
 
@@ -50,10 +50,10 @@ export default function SubscriptionControls({ business, onSaved }: { business: 
   };
 
   return (
-    <div className="bg-[#0f1115]/40 border-t border-[#2d333b] p-4 space-y-2 text-[11px]" onClick={(e) => e.stopPropagation()}>
+    <div className="bg-[#0f1115]/40 border-t border-[#2d333b] p-4 space-y-2 text-micro" onClick={(e) => e.stopPropagation()}>
       <div className="grid grid-cols-2 gap-2">
         <label>
-          <span className="block text-[9px] uppercase font-bold text-[#e2e8f0]/50 mb-0.5">Plan</span>
+          <span className="block text-micro uppercase font-bold text-[#e2e8f0]/70 mb-0.5">Plan</span>
           <select value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value as BusinessPlan })} className={selectClass}>
             <option value="esencial">Esencial</option>
             <option value="profesional">Profesional</option>
@@ -61,14 +61,14 @@ export default function SubscriptionControls({ business, onSaved }: { business: 
           </select>
         </label>
         <label>
-          <span className="block text-[9px] uppercase font-bold text-[#e2e8f0]/50 mb-0.5">Estado</span>
+          <span className="block text-micro uppercase font-bold text-[#e2e8f0]/70 mb-0.5">Estado</span>
           <select value={form.subscription_status} onChange={(e) => setForm({ ...form, subscription_status: e.target.value as SubscriptionStatus })} className={selectClass}>
             {(Object.keys(STATUS_LABELS) as SubscriptionStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
           </select>
         </label>
         {form.subscription_status === 'trialing' ? (
           <label className="col-span-2">
-            <span className="block text-[9px] uppercase font-bold text-[#e2e8f0]/50 mb-0.5">Fin de la prueba</span>
+            <span className="block text-micro uppercase font-bold text-[#e2e8f0]/70 mb-0.5">Fin de la prueba</span>
             <div className="flex gap-1.5">
               <input type="date" value={form.trial_ends_at} onChange={(e) => setForm({ ...form, trial_ends_at: e.target.value })} className={selectClass} />
               <button type="button" onClick={() => setForm({ ...form, trial_ends_at: addDays(7) })} className="shrink-0 px-2 rounded-lg border border-[#2d333b] hover:border-[#c5a059]/50">+7 días</button>
@@ -76,7 +76,7 @@ export default function SubscriptionControls({ business, onSaved }: { business: 
           </label>
         ) : (
           <label className="col-span-2">
-            <span className="block text-[9px] uppercase font-bold text-[#e2e8f0]/50 mb-0.5">Pagado hasta</span>
+            <span className="block text-micro uppercase font-bold text-[#e2e8f0]/70 mb-0.5">Pagado hasta</span>
             <div className="flex gap-1.5">
               <input type="date" value={form.current_period_end} onChange={(e) => setForm({ ...form, current_period_end: e.target.value })} className={selectClass} />
               <button type="button" onClick={() => setForm({ ...form, current_period_end: addDays(30) })} className="shrink-0 px-2 rounded-lg border border-[#2d333b] hover:border-[#c5a059]/50">+1 mes</button>
@@ -85,11 +85,11 @@ export default function SubscriptionControls({ business, onSaved }: { business: 
           </label>
         )}
         <label>
-          <span className="block text-[9px] uppercase font-bold text-[#e2e8f0]/50 mb-0.5">Sucursales (especial)</span>
+          <span className="block text-micro uppercase font-bold text-[#e2e8f0]/70 mb-0.5">Sucursales (especial)</span>
           <input type="number" min={1} placeholder="Según plan" value={form.max_branches_override} onChange={(e) => setForm({ ...form, max_branches_override: e.target.value })} className={selectClass} />
         </label>
         <label>
-          <span className="block text-[9px] uppercase font-bold text-[#e2e8f0]/50 mb-0.5">Profesionales adicionales</span>
+          <span className="block text-micro uppercase font-bold text-[#e2e8f0]/70 mb-0.5">Profesionales adicionales</span>
           <input type="number" min={0} disabled={form.plan === 'premium'} value={form.plan === 'premium' ? 0 : form.extra_professionals} onChange={(e) => setForm({ ...form, extra_professionals: Number(e.target.value) })} className={selectClass} title={`+$${PROFESSIONAL_ADDON_PRICE}/mes cada uno`} />
         </label>
       </div>

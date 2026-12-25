@@ -82,12 +82,12 @@ export default function PlanPaymentResult({ onGoToPlan }: PlanPaymentResultProps
         {mockTx && !payment && (
           <>
             <h1 className="font-display italic font-bold text-xl text-[#c5a059]">Pago simulado del plan</h1>
-            <p className="text-xs text-[#e2e8f0]/60 mt-2">Modo de desarrollo: elige el resultado. No se hace ningún cobro.</p>
+            <p className="text-xs text-[#e2e8f0]/70 mt-2">Modo de desarrollo: elige el resultado. No se hace ningún cobro.</p>
             <div className="mt-6 flex flex-col sm:flex-row gap-2">
               <button
                 disabled={busy}
                 onClick={() => completeMock(true)}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider py-2.5 rounded-lg"
+                className="flex-1 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider py-2.5 rounded-lg"
                 id="plan-mock-approve"
               >
                 Aprobar pago
@@ -108,7 +108,7 @@ export default function PlanPaymentResult({ onGoToPlan }: PlanPaymentResultProps
           <>
             <Loader2 className="w-12 h-12 text-[#c5a059] mx-auto animate-spin" />
             <h1 className="font-display italic font-bold text-xl text-[#c5a059] mt-4">Confirmando el pago de tu plan…</h1>
-            <p className="text-xs text-[#e2e8f0]/60 mt-2">No cierres esta ventana. Esto toma solo unos segundos.</p>
+            <p className="text-xs text-[#e2e8f0]/70 mt-2">No cierres esta ventana. Esto toma solo unos segundos.</p>
           </>
         )}
 
@@ -117,7 +117,7 @@ export default function PlanPaymentResult({ onGoToPlan }: PlanPaymentResultProps
             <AlertTriangle className="w-12 h-12 text-amber-400 mx-auto" />
             <h1 className="font-display italic font-bold text-xl text-amber-300 mt-4">No pudimos confirmar el pago</h1>
             <p className="text-xs text-[#e2e8f0]/70 mt-2">{error}</p>
-            <p className="text-[11px] text-[#e2e8f0]/50 mt-3">
+            <p className="text-micro text-[#e2e8f0]/70 mt-3">
               Si se hizo un cobro y no se confirma, PayPhone lo reversa automáticamente. Revisa el estado en "Mi Plan".
             </p>
           </>
@@ -138,22 +138,22 @@ export default function PlanPaymentResult({ onGoToPlan }: PlanPaymentResultProps
               <p className="mt-3 text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">PayPhone: {providerMessage}</p>
             )}
             <div className="mt-5 bg-[#0f1115] border border-[#2d333b] rounded-xl p-4 text-left text-xs space-y-1.5">
-              <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Plan</span><span>{payment.plan_name} · {payment.cycle === 'annual' ? 'anual' : 'mensual'}</span></div>
+              <div className="flex justify-between"><span className="text-[#e2e8f0]/70">Plan</span><span>{payment.plan_name} · {payment.cycle === 'annual' ? 'anual' : 'mensual'}</span></div>
               {payment.extra_professionals > 0 && (
-                <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Profesionales adicionales</span><span>{payment.extra_professionals}</span></div>
+                <div className="flex justify-between"><span className="text-[#e2e8f0]/70">Profesionales adicionales</span><span>{payment.extra_professionals}</span></div>
               )}
-              <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Total</span><span className="font-mono font-bold">{money(payment.amount)}</span></div>
+              <div className="flex justify-between"><span className="text-[#e2e8f0]/70">Total</span><span className="font-mono font-bold">{money(payment.amount)}</span></div>
               {approved && payment.period_end && (
-                <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Pagado hasta</span><span>{new Date(payment.period_end).toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
+                <div className="flex justify-between"><span className="text-[#e2e8f0]/70">Pagado hasta</span><span>{new Date(payment.period_end).toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
               )}
               {payment.authorization_code && (
-                <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Autorización</span><span className="font-mono">{payment.authorization_code}</span></div>
+                <div className="flex justify-between"><span className="text-[#e2e8f0]/70">Autorización</span><span className="font-mono">{payment.authorization_code}</span></div>
               )}
               {payment.card_brand && (
-                <div className="flex justify-between"><span className="text-[#e2e8f0]/50">Tarjeta</span><span>{payment.card_brand}{payment.last_digits ? ` •••• ${payment.last_digits}` : ''}</span></div>
+                <div className="flex justify-between"><span className="text-[#e2e8f0]/70">Tarjeta</span><span>{payment.card_brand}{payment.last_digits ? ` •••• ${payment.last_digits}` : ''}</span></div>
               )}
               {payment.environment !== 'live' && (
-                <p className="text-[10px] text-amber-300/80 pt-1">
+                <p className="text-micro text-amber-300/80 pt-1">
                   {payment.environment === 'mock' ? 'Pago simulado: no hubo cobro real.' : 'Ambiente de PRUEBAS de PayPhone: no hubo cobro real.'}
                 </p>
               )}

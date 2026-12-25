@@ -6,6 +6,7 @@ const BranchMap = lazy(() => import('./BranchMap'));
 import { db } from '../lib/db';
 import Notice from './Notice';
 import { money, slugify } from '../lib/format';
+import { askConfirm } from '../lib/dialogs';
 import { ENTERPRISE_NOTE, PLAN_NAMES, WHATSAPP_SALES } from '../content/landing';
 import { Branch, BranchService, Business, PlanLimits, Service } from '../types';
 
@@ -23,7 +24,7 @@ const inputClass =
   'w-full text-xs bg-[#0f1115] border border-[#2d333b] text-[#e2e8f0] rounded-lg p-2.5 focus:ring-2 focus:ring-[#c5a059] focus:outline-none';
 
 function Label({ children }: { children: React.ReactNode }) {
-  return <span className="block text-[10px] font-bold uppercase text-[#e2e8f0]/60 mb-1">{children}</span>;
+  return <span className="block text-micro font-bold uppercase text-[#e2e8f0]/70 mb-1">{children}</span>;
 }
 
 export default function BranchesPanel({ business, services, onChanged }: BranchesPanelProps) {
@@ -134,7 +135,8 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
   };
 
   const remove = async (branch: Branch) => {
-    if (!confirm(`¿Eliminar la sucursal "${branch.name}"? Esta acción no se puede deshacer.`)) return;
+    const ok = await askConfirm({ title: `¿Eliminar la sucursal "${branch.name}"?`, message: 'No se puede deshacer.', confirmLabel: 'Eliminar sucursal', tone: 'danger' });
+    if (!ok) return;
     try {
       await db.deleteBranch(branch.id);
       await load();
@@ -176,7 +178,7 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
           <h3 className="font-display italic font-bold text-base text-[#c5a059] flex items-center gap-2">
             <Building2 className="w-4 h-4" /> Sucursales
           </h3>
-          <p className="text-xs text-[#e2e8f0]/60 mt-0.5">
+          <p className="text-xs text-[#e2e8f0]/70 mt-0.5">
             {activeCount} de {maxBranches ?? '∞'} sucursales activas · Plan{' '}
             {business.subscription_status === 'trialing' ? 'Profesional (prueba)' : PLAN_NAMES[business.plan || 'profesional']}
           </p>
@@ -225,14 +227,14 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
                   {br.name}
                   {br.is_main && <Star className="w-3.5 h-3.5 text-[#c5a059]" aria-label="Sucursal principal" />}
                 </h4>
-                <p className="text-xs text-[#e2e8f0]/60 flex items-start gap-1 mt-1">
+                <p className="text-xs text-[#e2e8f0]/70 flex items-start gap-1 mt-1">
                   <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#c5a059]/70" /> {br.address}
                 </p>
                 {!branchPoint(br) && (
                   <button
                     type="button"
                     onClick={() => { setSlugTouched(true); setEditing({ ...br }); }}
-                    className="mt-1.5 text-[10px] font-bold text-amber-300 hover:underline"
+                    className="mt-1.5 text-micro font-bold text-amber-300 hover:underline"
                   >
                     Sin ubicación en el mapa · ubicarla
                   </button>
@@ -245,7 +247,7 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
                 {!br.is_main && (
                   <>
                     <button onClick={() => toggleActive(br)} className="p-1.5 rounded border border-[#2d333b] hover:bg-white/5" aria-label={br.is_active ? 'Desactivar' : 'Activar'} title={br.is_active ? 'Desactivar' : 'Activar'}>
-                      <Power className={`w-3.5 h-3.5 ${br.is_active ? 'text-emerald-400' : 'text-[#e2e8f0]/40'}`} />
+                      <Power className={`w-3.5 h-3.5 ${br.is_active ? 'text-emerald-400' : 'text-[#e2e8f0]/70'}`} />
                     </button>
                     <button onClick={() => remove(br)} className="p-1.5 rounded border border-red-900/30 text-red-400 hover:bg-red-500/10" aria-label="Eliminar">
                       <Trash2 className="w-3.5 h-3.5" />
@@ -254,7 +256,7 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
                 )}
               </div>
             </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#e2e8f0]/50">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-micro text-[#e2e8f0]/70">
               {br.phone && <span>📞 {br.phone}</span>}
               <span className="font-mono">SRI {br.sri_estab}-{br.sri_pto_emi} · próx. {String(br.sri_next_secuencial).padStart(9, '0')}</span>
               <span className="font-mono">/{business.slug}/{br.slug}</span>
@@ -267,12 +269,12 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
       {visibleBranches.length > 0 && services.length > 0 && (
         <section className="bg-[#1c2128] border border-[#2d333b] rounded-xl p-5">
           <h4 className="text-sm font-bold">Servicios por sucursal</h4>
-          <p className="text-[11px] text-[#e2e8f0]/50 mt-0.5">
+          <p className="text-micro text-[#e2e8f0]/70 mt-0.5">
             Activa en qué sucursales se ofrece cada servicio. Deja el precio vacío para usar el precio general.
           </p>
           <div className="overflow-x-auto mt-4">
             <table className="w-full text-xs text-left">
-              <thead className="text-[10px] uppercase tracking-wider text-[#e2e8f0]/50">
+              <thead className="text-micro uppercase tracking-wider text-[#e2e8f0]/70">
                 <tr>
                   <th className="py-2 pr-4">Servicio</th>
                   {visibleBranches.map((b) => (
@@ -285,7 +287,7 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
                   <tr key={srv.id}>
                     <td className="py-2.5 pr-4">
                       <span className="font-semibold block">{srv.name}</span>
-                      <span className="text-[10px] text-[#e2e8f0]/40 font-mono">General: {money(srv.price)}</span>
+                      <span className="text-micro text-[#e2e8f0]/70 font-mono">General: {money(srv.price)}</span>
                     </td>
                     {visibleBranches.map((b) => {
                       const row = rowFor(b.id, srv.id);
@@ -331,18 +333,18 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
           <form onSubmit={save} className="bg-[#16191f] border border-[#2d333b] rounded-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-5 space-y-4">
             <div className="flex items-start justify-between">
               <h3 className="font-display italic font-bold text-lg text-[#c5a059]">{editing.id ? 'Editar sucursal' : 'Nueva sucursal'}</h3>
-              <button type="button" onClick={() => setEditing(null)} className="p-1 text-[#e2e8f0]/50 hover:text-[#e2e8f0]" aria-label="Cerrar"><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => setEditing(null)} className="p-1 text-[#e2e8f0]/70 hover:text-[#e2e8f0]" aria-label="Cerrar"><X className="w-5 h-5" /></button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label>
                 <Label>Nombre</Label>
-                <input
-                  required
+                <input                  required
                   minLength={2}
                   value={editing.name}
                   onChange={(e) => setEditing({ ...editing, name: e.target.value, slug: slugTouched ? editing.slug : slugify(e.target.value) })}
                   className={inputClass}
                   placeholder="Ej. Norte, Mall del Sol"
+ aria-label="Ej. Norte, Mall del Sol"
                 />
               </label>
               <label>
@@ -353,7 +355,7 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
                   onChange={(e) => { setSlugTouched(true); setEditing({ ...editing, slug: slugify(e.target.value) }); }}
                   className={inputClass}
                 />
-                <span className="block text-[10px] text-[#e2e8f0]/40 mt-1 truncate">/{business.slug}/{editing.slug || '…'}</span>
+                <span className="block text-micro text-[#e2e8f0]/70 mt-1 truncate">/{business.slug}/{editing.slug || '…'}</span>
               </label>
               <label className="sm:col-span-2">
                 <Label>Dirección</Label>
@@ -369,8 +371,7 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
               </label>
               <label className="sm:col-span-2">
                 <Label>Enlace de Google Maps (opcional)</Label>
-                <input
-                  type="url"
+                <input                  type="url"
                   value={editing.google_maps_url || ''}
                   onChange={(e) => {
                     const url = e.target.value;
@@ -380,13 +381,14 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
                   }}
                   className={inputClass}
                   placeholder="https://maps.google.com/…"
+ aria-label="Enlace del archivo o imagen"
                 />
               </label>
             </div>
 
             <fieldset className="border-t border-[#2d333b] pt-3 space-y-2">
-              <legend className="text-[10px] font-bold uppercase text-[#e2e8f0]/60 pr-2">Ubicación en el mapa</legend>
-              <p className="text-[10px] text-[#e2e8f0]/50">Tus clientes verán esta sucursal en el mapa y cuál les queda más cerca. Haz clic en el mapa o arrastra el pin.</p>
+              <legend className="text-micro font-bold uppercase text-[#e2e8f0]/70 pr-2">Ubicación en el mapa</legend>
+              <p className="text-micro text-[#e2e8f0]/70">Tus clientes verán esta sucursal en el mapa y cuál les queda más cerca. Haz clic en el mapa o arrastra el pin.</p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={searchAddress} disabled={!editing.address || geoBusy !== null} className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#0f1115] border border-[#2d333b] hover:border-[#c5a059]/50 px-3 py-2 rounded-lg disabled:opacity-50">
                   {geoBusy === 'search' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5 text-[#c5a059]" />} Buscar la dirección
@@ -395,7 +397,7 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
                   {geoBusy === 'me' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LocateFixed className="w-3.5 h-3.5 text-sky-300" />} Estoy en el local
                 </button>
                 {branchPoint(editing) && (
-                  <button type="button" onClick={() => setPoint(null)} className="text-xs text-[#e2e8f0]/50 hover:text-red-300 px-2">Quitar ubicación</button>
+                  <button type="button" onClick={() => setPoint(null)} className="text-xs text-[#e2e8f0]/70 hover:text-red-300 px-2">Quitar ubicación</button>
                 )}
               </div>
               <Suspense fallback={<div className="h-56 rounded-xl border border-[#2d333b] bg-[#0f1115] animate-pulse" />}>
@@ -406,31 +408,31 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
                   className="h-56"
                 />
               </Suspense>
-              <p className="text-[10px] text-[#e2e8f0]/40 font-mono">
+              <p className="text-micro text-[#e2e8f0]/70 font-mono">
                 {branchPoint(editing) ? `${editing.latitude}, ${editing.longitude}` : 'Sin ubicación todavía'}
               </p>
-              {geoMsg && <p className="text-[11px] text-sky-200/80" role="status">{geoMsg}</p>}
+              {geoMsg && <p className="text-micro text-sky-200/80" role="status">{geoMsg}</p>}
             </fieldset>
             <fieldset className="border-t border-[#2d333b] pt-3 grid grid-cols-3 gap-3">
-              <legend className="text-[10px] font-bold uppercase text-[#e2e8f0]/60 pr-2">Facturación SRI</legend>
+              <legend className="text-micro font-bold uppercase text-[#e2e8f0]/70 pr-2">Facturación SRI</legend>
               <label>
                 <Label>Establecimiento</Label>
-                <input
-                  value={editing.sri_estab || ''}
+                <input                  value={editing.sri_estab || ''}
                   maxLength={3}
                   onChange={(e) => setEditing({ ...editing, sri_estab: e.target.value.replace(/\D/g, '') })}
                   className={inputClass}
                   placeholder="Automático"
+ aria-label="Automático"
                 />
               </label>
               <label>
                 <Label>Punto de emisión</Label>
-                <input
-                  value={editing.sri_pto_emi || ''}
+                <input                  value={editing.sri_pto_emi || ''}
                   maxLength={3}
                   onChange={(e) => setEditing({ ...editing, sri_pto_emi: e.target.value.replace(/\D/g, '') })}
                   className={inputClass}
                   placeholder="001"
+ aria-label="001"
                 />
               </label>
               {editing.id && (
@@ -445,7 +447,7 @@ export default function BranchesPanel({ business, services, onChanged }: Branche
                   />
                 </label>
               )}
-              <p className="col-span-3 text-[10px] text-[#e2e8f0]/40">
+              <p className="col-span-3 text-micro text-[#e2e8f0]/70">
                 Debe coincidir con el establecimiento registrado en tu RUC. Si lo dejas vacío se asigna el siguiente disponible.
               </p>
             </fieldset>

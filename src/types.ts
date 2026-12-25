@@ -146,6 +146,8 @@ export interface Service {
   image_urls?: string[];
   payment_mode?: PaymentMode;
   deposit_percent?: number;
+  /** false = archivado: conserva su historial pero no se puede reservar */
+  is_active?: boolean;
   created_at: string;
 }
 
@@ -197,6 +199,10 @@ export interface Appointment {
   notes?: string;
   price_at_booking?: number;
   amount_due?: number;
+  /** Reserva manual de una persona sin cuenta */
+  is_walk_in?: boolean;
+  /** IVA (%) que se suma al precio al cobrar; 0 si el precio ya lo incluye */
+  tax_rate_added?: number;
   /** Total cobrado (abonos en línea + saldo). */
   amount_paid?: number;
   balance_paid_at?: string | null;

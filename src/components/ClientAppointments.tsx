@@ -4,7 +4,7 @@ import { db } from '../lib/db';
 import { Appointment, Profile, SriIdType } from '../types';
 import { validarIdentificacion } from '../../server/lib/sri/identificacion';
 import { downloadTicket } from '../lib/ticket';
-import { balanceDue, money, NO_REFUND_NOTICE, PAYMENT_STATUS_LABELS, STATUS_STYLES, statusLabel } from '../lib/format';
+import { balanceDue, money, NO_REFUND_NOTICE, PAYMENT_STATUS_LABELS, STATUS_STYLES, statusLabel, withTax } from '../lib/format';
 import ConfirmDialog from './ConfirmDialog';
 
 /** Datos con los que el negocio emitirá la factura electrónica (si no hay, se factura a consumidor final). */
@@ -45,7 +45,7 @@ function BillingDataForm({ currentUser }: { currentUser: Profile }) {
         <span className="flex items-center gap-2 text-xs font-bold text-[#e2e8f0]">
           <Receipt className="w-4 h-4 text-[#c5a059]" /> Datos para tu factura electrónica
         </span>
-        <span className="text-[11px] text-[#e2e8f0]/50">{hasData ? `${currentUser.tax_id}` : 'Consumidor final'} · {open ? 'Cerrar' : 'Editar'}</span>
+        <span className="text-micro text-[#e2e8f0]/70">{hasData ? `${currentUser.tax_id}` : 'Consumidor final'} · {open ? 'Cerrar' : 'Editar'}</span>
       </button>
       {open && (
         <form onSubmit={save} className="px-4 pb-4 grid grid-cols-1 sm:grid-cols-4 gap-2">
@@ -58,7 +58,7 @@ function BillingDataForm({ currentUser }: { currentUser: Profile }) {
           <input value={form.billing_name} onChange={(e) => setForm({ ...form, billing_name: e.target.value })} placeholder="Nombre o razón social" className={`${inputClass} sm:col-span-2`} required />
           <input value={form.billing_address} onChange={(e) => setForm({ ...form, billing_address: e.target.value })} placeholder="Dirección (opcional)" className={`${inputClass} sm:col-span-3`} />
           <button type="submit" className="bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115] font-bold text-xs rounded-lg py-2.5">Guardar</button>
-          {status && <p className={`sm:col-span-4 text-[11px] ${status.ok ? 'text-emerald-300' : 'text-red-300'}`}>{status.text}</p>}
+          {status && <p className={`sm:col-span-4 text-micro ${status.ok ? 'text-emerald-300' : 'text-red-300'}`}>{status.text}</p>}
         </form>
       )}
     </div>
@@ -126,7 +126,7 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
   if (loading && appointments.length === 0) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-20 text-center">
-        <span className="font-mono text-xs text-[#e2e8f0]/60">Cargando tus reservas...</span>
+        <span className="font-mono text-xs text-[#e2e8f0]/70">Cargando tus reservas...</span>
       </div>
     );
   }
@@ -146,7 +146,7 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
       <div className="bg-[#1c2128] border border-[#2d333b] p-6 rounded-2xl shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="space-y-1.5">
           <h1 className="font-display italic font-bold text-2xl text-[#c5a059] tracking-tight">Mis Reservas</h1>
-          <p className="text-[#e2e8f0]/60 text-xs leading-relaxed">Tus citas, pagos y comprobantes en un solo lugar.</p>
+          <p className="text-[#e2e8f0]/70 text-xs leading-relaxed">Tus citas, pagos y comprobantes en un solo lugar.</p>
         </div>
         <button
           onClick={loadAppointments}
@@ -183,7 +183,7 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
             ) : cancelTarget.status === 'awaiting_payment' ? (
               <p>Aún no has pagado: el horario se liberará para otros clientes.</p>
             ) : null}
-            <p className="text-[#e2e8f0]/50">Solo puedes cancelar con la anticipación que fija el negocio; después debes contactarlo.</p>
+            <p className="text-[#e2e8f0]/70">Solo puedes cancelar con la anticipación que fija el negocio; después debes contactarlo.</p>
           </>
         )}
       </ConfirmDialog>
@@ -199,7 +199,7 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
         <div className="bg-[#1c2128] border border-[#2d333b] p-12 text-center rounded-2xl shadow-xl">
           <Calendar className="w-12 h-12 text-[#2d333b] mx-auto mb-3" />
           <span className="text-sm font-semibold text-[#e2e8f0]">No has agendado ninguna cita todavía</span>
-          <p className="text-xs text-[#e2e8f0]/40 mt-1">Explora el catálogo para agendar tu primera cita.</p>
+          <p className="text-xs text-[#e2e8f0]/70 mt-1">Explora el catálogo para agendar tu primera cita.</p>
           <button
             onClick={onNavigateBack}
             className="bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115] font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded-lg mt-4 shadow-md transition-colors"
@@ -223,15 +223,15 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
               >
                 <div className="space-y-1.5 flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="bg-[#0f1115] text-[#c5a059] border border-[#2d333b] font-bold text-[9px] px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                    <span className="bg-[#0f1115] text-[#c5a059] border border-[#2d333b] font-bold text-micro px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                       {apt.business_name}
                       {apt.branch_name && apt.branch_name !== 'Principal' ? ` · ${apt.branch_name}` : ''}
                     </span>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold border uppercase ${STATUS_STYLES[apt.status] || ''}`}>
+                    <span className={`px-2.5 py-0.5 rounded-full text-micro font-bold border uppercase ${STATUS_STYLES[apt.status] || ''}`}>
                       {apt.status === 'awaiting_payment' && paymentExpired ? 'Pago vencido' : statusLabel(apt.status)}
                     </span>
                     {showPayment && (
-                      <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold border border-sky-500/30 bg-sky-500/10 text-sky-300 uppercase">
+                      <span className="px-2.5 py-0.5 rounded-full text-micro font-bold border border-sky-500/30 bg-sky-500/10 text-sky-300 uppercase">
                         {PAYMENT_STATUS_LABELS[apt.payment_status!]}
                       </span>
                     )}
@@ -239,31 +239,31 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
 
                   <h3 className="font-display italic font-bold text-sm text-[#e2e8f0] leading-tight">{apt.service_name}</h3>
 
-                  <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-[#e2e8f0]/60 font-medium">
+                  <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-[#e2e8f0]/70 font-medium">
                     <span className="text-[#e2e8f0]/80">Profesional: <strong className="text-[#c5a059]">{apt.professional_name}</strong></span>
                     <span className="font-mono text-[#c5a059]/90">📅 {apt.appointment_date} a las {apt.start_time}</span>
-                    {apt.price_at_booking != null && <span className="font-mono">{money(apt.price_at_booking)}</span>}
+                    {apt.price_at_booking != null && <span className="font-mono">{money(withTax(apt.price_at_booking, apt))}</span>}
                   </div>
 
                   {canPay && (
-                    <p className="text-[11px] text-sky-200/80">
-                      Paga {money(apt.amount_due)} antes de las{' '}
+                    <p className="text-micro text-sky-200/80">
+                      Paga {money(withTax(apt.amount_due, apt))} antes de las{' '}
                       {new Date(apt.payment_expires_at!).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })} para confirmar tu cita.
                     </p>
                   )}
 
                   {canPay && (
-                    <p className="text-[10px] text-[#e2e8f0]/50">{NO_REFUND_NOTICE}</p>
+                    <p className="text-micro text-[#e2e8f0]/70">{NO_REFUND_NOTICE}</p>
                   )}
 
                   {balance > 0 && (
-                    <p className="text-[11px] text-amber-200/90">
+                    <p className="text-micro text-amber-200/90">
                       Abonaste {money(apt.amount_paid)}. Saldo pendiente: <strong>{money(balance)}</strong> — págalo en el local o en línea aquí.
                     </p>
                   )}
 
                   {apt.notes && (
-                    <p className="text-[11px] text-[#e2e8f0]/60 bg-[#0f1115] p-2.5 rounded-lg border border-[#2d333b] leading-relaxed break-words">
+                    <p className="text-micro text-[#e2e8f0]/70 bg-[#0f1115] p-2.5 rounded-lg border border-[#2d333b] leading-relaxed break-words">
                       📝 <strong className="text-[#e2e8f0]">Tus notas:</strong> "{apt.notes}"
                     </p>
                   )}
@@ -277,7 +277,7 @@ export default function ClientAppointments({ currentUser, onNavigateBack }: Clie
                       className="bg-[#c5a059] hover:bg-[#b08d4a] disabled:opacity-60 text-[#0f1115] text-xs font-bold px-3.5 py-2 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <CreditCard className="w-3.5 h-3.5" />
-                      <span>{busyId === apt.id ? 'Abriendo…' : `Pagar ${money(apt.amount_due)}`}</span>
+                      <span>{busyId === apt.id ? 'Abriendo…' : `Pagar ${money(withTax(apt.amount_due, apt))}`}</span>
                     </button>
                   )}
 

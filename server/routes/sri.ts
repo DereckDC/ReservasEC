@@ -5,6 +5,7 @@ import { asyncHandler, HttpError, optionalString, rateLimit, requireUuid } from 
 import { getAdminClient, isBusinessAdmin, isBusinessStaff, requireUser } from '../lib/supabase.js';
 import { frecuenciaDeclaracion } from '../lib/sri/calendario.js';
 import { runTaxJob, syncDeclarations } from '../lib/sri/declaraciones.js';
+import { runAppointmentReminders } from '../lib/reminders.js';
 import { runSubscriptionJob } from './subscriptions.js';
 import { readCertificateInfo } from '../lib/sri/firma.js';
 import { validarIdentificacion, validarRuc, type TipoIdentificacion } from '../lib/sri/identificacion.js';
@@ -208,10 +209,12 @@ sriRouter.post(
 const handleCron = asyncHandler(async (req, res) => {
   const secret = process.env.CRON_SECRET || '';
   if (!secret || req.headers.authorization !== `Bearer ${secret}`) throw new HttpError(401, 'No autorizado');
-  const report = await runTaxJob();
+  // Cada tarea es independiente: si una falla, las demás se ejecutan igual
+  const report = await runTaxJob().catch((e) => ({ error: String(e?.message || e) }));
   // Misma tarea diaria: planes vencidos y avisos de renovación
   const subscriptions = await runSubscriptionJob().catch((e) => ({ error: String(e?.message || e) }));
-  res.json({ success: true, report, subscriptions });
+  const reminders = await runAppointmentReminders().catch((e) => ({ error: String(e?.message || e) }));
+  res.json({ success: true, report, subscriptions, reminders });
 });
 sriRouter.get('/cron/tax', handleCron);
 sriRouter.post('/cron/tax', handleCron);

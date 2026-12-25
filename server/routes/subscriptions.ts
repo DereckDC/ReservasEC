@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { env } from '../env.js';
 import { decryptSecret, encryptSecret } from '../lib/crypto.js';
 import { asyncHandler, HttpError, optionalString, rateLimit, requireString, requireUuid } from '../lib/http.js';
-import { sendMail, subscriptionReceiptEmail, subscriptionReminderEmail } from '../lib/email.js';
+import { sendMail, subscriptionReceiptEmail, subscriptionReminderEmail, trialEndingEmail } from '../lib/email.js';
 import {
   computePayphoneAmounts,
   createPayphoneClient,
@@ -338,7 +338,11 @@ subscriptionsRouter.post(
     const sameTx = String(result.clientTransactionId) === clientTransactionId;
     const sameAmount = Number(result.amount) === Number(payment.amount_cents);
     const approved = isApproved(result) && sameTx && sameAmount;
-    if (isApproved(result) && !approved) console.error('[planes] Respuesta aprobada pero inconsistente', { sameTx, sameAmount, clientTransactionId });
+    if (isApproved(result) && !approved) {
+      // Hubo un cobro que no cuadra: queda pendiente de revisión, no cancelado
+      console.error('[planes] Respuesta aprobada pero inconsistente', { sameTx, sameAmount, clientTransactionId });
+      throw new HttpError(409, `Tu pago necesita revisión. No vuelvas a pagar: escríbenos con la referencia ${clientTransactionId}.`);
+    }
 
     const updated = await applyResult({
       clientTransactionId,
@@ -437,6 +441,12 @@ subscriptionsRouter.put(
 // ---------------------------------------------------------------------
 // Tarea diaria: planes vencidos y avisos de renovación
 // ---------------------------------------------------------------------
+/** Días de calendario en Ecuador que faltan para una fecha (0 = hoy). */
+export const ecuadorDaysUntil = (iso: string, now = Date.now()) => {
+  const day = (ms: number) => Math.floor((ms - 5 * 3600_000) / 86400_000);
+  return day(Date.parse(iso)) - day(now);
+};
+
 export async function runSubscriptionJob() {
   const admin = getAdminClient();
   const report = { expired: 0, reminders: 0, errors: [] as string[] };
@@ -444,6 +454,31 @@ export async function runSubscriptionJob() {
   const { data: expired, error } = await admin.rpc('expire_overdue_subscriptions');
   if (error) report.errors.push(`expirar: ${error.message}`);
   else report.expired = Number(expired) || 0;
+
+  // Fin de la prueba gratuita: aviso único 5 días antes (la prueba no tiene días de gracia)
+  const inFiveDays = new Date(Date.now() + 5 * 86400000).toISOString();
+  const { data: trials } = await admin
+    .from('businesses')
+    .select('id, name, trial_ends_at, subscription_reminder_sent_for')
+    .eq('subscription_status', 'trialing')
+    .gt('trial_ends_at', new Date().toISOString())
+    .lte('trial_ends_at', inFiveDays);
+  for (const b of trials || []) {
+    if (b.subscription_reminder_sent_for && b.subscription_reminder_sent_for === b.trial_ends_at) continue;
+    try {
+      const mail = trialEndingEmail({
+        businessName: b.name,
+        trialEnd: b.trial_ends_at,
+        daysLeft: ecuadorDaysUntil(b.trial_ends_at),
+        url: `${env.appUrl}/admin`,
+      });
+      await sendMail(await getBusinessAdminEmails(b.id), mail.subject, mail.html);
+      await admin.from('businesses').update({ subscription_reminder_sent_for: b.trial_ends_at }).eq('id', b.id);
+      report.reminders += 1;
+    } catch (err: any) {
+      report.errors.push(`${b.id}: ${err.message || err}`);
+    }
+  }
 
   // Aviso único 5 días antes del vencimiento (y otro si ya venció, durante la gracia)
   const soon = new Date(Date.now() + 5 * 86400000).toISOString();

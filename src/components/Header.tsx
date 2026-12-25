@@ -34,7 +34,7 @@ export default function Header({
   setSuperadminTab
 }: HeaderProps) {
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'recover'>('login');
   const [emailInput, setEmailInput] = useState('');
   const [nameInput, setNameInput] = useState('');
   const [selectedBizForAdmin, setSelectedBizForAdmin] = useState('');
@@ -42,6 +42,8 @@ export default function Header({
   const [showPassword, setShowPassword] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [recoverSent, setRecoverSent] = useState(false);
 
   useEffect(() => {
     const handleResize = () => {
@@ -55,8 +57,8 @@ export default function Header({
   // Permite abrir el modal de acceso desde cualquier vista (landing, reservas, pagos)
   useEffect(() => {
     const openAuth = (event: Event) => {
-      const mode = (event as CustomEvent).detail?.mode === 'signup' ? 'signup' : 'login';
-      setAuthMode(mode);
+      const mode = (event as CustomEvent).detail?.mode;
+      setAuthMode(mode === 'signup' || mode === 'recover' ? mode : 'login');
       setShowAuthModal(true);
     };
     window.addEventListener('reservasec:open-auth', openAuth);
@@ -66,6 +68,7 @@ export default function Header({
   useEffect(() => {
     if (!showAuthModal) {
       setAuthError(null);
+      setRecoverSent(false);
       setEmailInput('');
       setPasswordInput('');
       setNameInput('');
@@ -73,9 +76,32 @@ export default function Header({
     }
   }, [showAuthModal]);
 
+  const switchAuthMode = (mode: 'login' | 'signup' | 'recover') => {
+    setAuthMode(mode);
+    setAuthError(null);
+    setRecoverSent(false);
+  };
+
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!emailInput) return;
+    if (!emailInput || authBusy) return;
+    setAuthBusy(true);
+    try {
+      if (authMode === 'recover') {
+        setAuthError(null);
+        await apiFetch('/api/auth/recover', { body: { email: emailInput } });
+        setRecoverSent(true);
+      } else {
+        await submitCredentials();
+      }
+    } catch (err) {
+      setAuthError(formatErrorMessage(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const submitCredentials = async () => {
     setAuthError(null);
 
     let authSuccess = false;
@@ -176,15 +202,17 @@ export default function Header({
         const errStr = (err.message || String(err)).toLowerCase();
         let displayError = formatErrorMessage(err) || 'Error al autenticar';
         if (errStr.includes('already registered') || errStr.includes('already exists')) {
-          displayError = 'El correo electrónico ingresado ya se encuentra registrado. Por favor, intenta iniciar sesión.';
+          displayError = 'Ese correo ya tiene una cuenta. Inicia sesión o recupera tu contraseña.';
         } else if (errStr.includes('invalid login credentials')) {
-          displayError = 'Credenciales de acceso incorrectas. Por favor, verifica tu correo y contraseña.';
+          displayError = 'El correo o la contraseña no son correctos.';
         } else if (errStr.includes('signup is disabled')) {
           displayError = 'El registro de nuevos usuarios está temporalmente deshabilitado.';
         } else if (errStr.includes('email not confirmed')) {
           displayError = 'Por favor, confirma tu correo electrónico antes de iniciar sesión.';
         } else if (errStr.includes('password should be')) {
           displayError = 'La contraseña debe tener al menos 6 caracteres.';
+        } else if (errStr.includes('security purposes') || errStr.includes('rate limit')) {
+          displayError = 'Hiciste varios intentos seguidos. Espera un momento y prueba de nuevo.';
         }
         setAuthError(displayError);
         return;
@@ -267,7 +295,7 @@ export default function Header({
                 onClick={() => setShowSidebar(true)}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#2d333b] hover:border-[#c5a059]/40 bg-white/5 text-xs text-[#e2e8f0]/80 hover:text-[#c5a059] transition-all cursor-pointer"
               >
-                <div className="w-5 h-5 rounded-full bg-[#c5a059]/20 flex items-center justify-center text-[#c5a059] font-bold text-[10px] font-mono shrink-0">
+                <div className="w-5 h-5 rounded-full bg-[#c5a059]/20 flex items-center justify-center text-[#c5a059] font-bold text-micro font-mono shrink-0">
                   {currentUser.full_name.charAt(0).toUpperCase()}
                 </div>
                 <span className="hidden sm:inline font-semibold text-[#e2e8f0]/90 truncate max-w-[120px]">{currentUser.full_name}</span>
@@ -323,12 +351,12 @@ export default function Header({
                     </div>
                     <div>
                       <span className="font-display italic font-bold text-lg text-[#c5a059] block">ReservasEC</span>
-                      <span className="block text-[8px] font-mono font-bold tracking-widest text-[#c5a059]/60 uppercase">Navegación</span>
+                      <span className="block text-micro font-mono font-bold tracking-widest text-[#c5a059]/60 uppercase">Navegación</span>
                     </div>
                   </div>
                   <button
                     onClick={() => setShowSidebar(false)}
-                    className="p-1.5 rounded-lg text-[#e2e8f0]/50 hover:text-red-400 hover:bg-white/5 transition-colors cursor-pointer border border-transparent hover:border-[#2d333b]"
+                    className="p-1.5 rounded-lg text-[#e2e8f0]/70 hover:text-red-400 hover:bg-white/5 transition-colors cursor-pointer border border-transparent hover:border-[#2d333b]"
                     title="Cerrar menú"
                   >
                     <X className="w-5 h-5" />
@@ -341,13 +369,13 @@ export default function Header({
                 {currentUser ? (
                   <div className="bg-[#16191f] border border-[#2d333b]/80 rounded-xl p-3.5 sm:p-4 text-center space-y-1.5 shadow-lg">
                     <span className="block text-xs font-bold text-[#e2e8f0] truncate">{currentUser.full_name}</span>
-                    <span className="inline-block bg-[#c5a059]/10 text-[#c5a059] text-[9px] font-bold px-2.5 py-0.5 rounded border border-[#c5a059]/20 uppercase tracking-wide">
+                    <span className="inline-block bg-[#c5a059]/10 text-[#c5a059] text-micro font-bold px-2.5 py-0.5 rounded border border-[#c5a059]/20 uppercase tracking-wide">
                       {currentUser.role}
                     </span>
                   </div>
                 ) : (
                   <div className="bg-[#16191f] border border-[#2d333b]/80 rounded-xl p-3.5 sm:p-4 text-center space-y-2.5 shadow-lg">
-                    <p className="text-[11px] text-[#e2e8f0]/50">Inicia sesión para gestionar tus citas.</p>
+                    <p className="text-micro text-[#e2e8f0]/70">Inicia sesión para gestionar tus citas.</p>
                     <button
                       onClick={() => { setAuthMode('login'); setShowAuthModal(true); setShowSidebar(false); }}
                       className="w-full flex items-center justify-center gap-1.5 bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115] text-xs font-bold uppercase tracking-wider py-2.5 rounded-lg transition-all cursor-pointer shadow-md"
@@ -361,7 +389,7 @@ export default function Header({
                 {/* Enlaces de Navegación */}
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <span className="text-[9px] font-bold text-[#e2e8f0]/40 uppercase tracking-wider block mb-1 px-1">Navegación Principal</span>
+                    <span className="text-micro font-bold text-[#e2e8f0]/70 uppercase tracking-wider block mb-1 px-1">Navegación Principal</span>
                     
                     <button
                       onClick={() => { onNavigate('catalog'); setShowSidebar(false); }}
@@ -405,7 +433,7 @@ export default function Header({
                   {/* Panel de Control de Negocio (Admin) */}
                   {currentUser && (currentUser.role === 'admin' || currentUser.role === 'branch_admin' || currentUser.role === 'superadmin' || currentUser.role === 'professional') && (
                     <div className="space-y-1 pt-3 border-t border-[#2d333b]/40">
-                      <span className="text-[9px] font-bold text-[#c5a059] uppercase tracking-wider block mb-1.5 px-1 flex items-center gap-1">
+                      <span className="text-micro font-bold text-[#c5a059] uppercase tracking-wider block mb-1.5 px-1 flex items-center gap-1">
                         <Briefcase className="w-3.5 h-3.5 text-[#c5a059]" />
                         <span>{currentUser.role === 'professional' ? 'Panel de Profesional' : currentUser.role === 'branch_admin' ? 'Panel de Sucursal' : 'Panel de Negocio'}</span>
                       </span>
@@ -506,7 +534,7 @@ export default function Header({
                   {/* Panel Súper Administrador Global */}
                   {currentUser && currentUser.role === 'superadmin' && (
                     <div className="space-y-1 pt-3 border-t border-[#2d333b]/40">
-                      <span className="text-[9px] font-bold text-[#c5a059] uppercase tracking-wider block mb-1.5 px-1 flex items-center gap-1">
+                      <span className="text-micro font-bold text-[#c5a059] uppercase tracking-wider block mb-1.5 px-1 flex items-center gap-1">
                         <Shield className="w-3.5 h-3.5 text-[#c5a059]" />
                         <span>Administración Global</span>
                       </span>
@@ -598,7 +626,7 @@ export default function Header({
                     <span>Cerrar Sesión</span>
                   </button>
                 ) : (
-                  <span className="text-[10px] font-mono text-[#e2e8f0]/30 block">ReservasEC Sincronizada</span>
+                  <span className="text-micro font-mono text-[#e2e8f0]/70 block">ReservasEC</span>
                 )}
               </div>
             </motion.div>
@@ -614,131 +642,118 @@ export default function Header({
           <div className="bg-[#16191f] rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-[#2d333b] animate-in zoom-in-95 duration-200">
             <div className="bg-[#0f1115] border-b border-[#2d333b] p-6 text-white">
               <h3 className="font-display italic font-bold text-xl text-[#c5a059]">
-                {authMode === 'login' ? 'Iniciar Sesión' : 'Crear Cuenta'}
+                {authMode === 'login' ? 'Iniciar sesión' : authMode === 'signup' ? 'Crear cuenta' : 'Recuperar contraseña'}
               </h3>
-              <p className="text-[#e2e8f0]/60 text-xs mt-1">
-                {authMode === 'login' 
-                  ? 'Ingresa tu correo para administrar o agendar tus citas.' 
-                  : 'Regístrate para mantener un historial seguro de tus reservas.'}
+              <p className="text-[#e2e8f0]/70 text-xs mt-1">
+                {authMode === 'login'
+                  ? 'Ingresa para agendar o administrar tus citas.'
+                  : authMode === 'signup'
+                    ? 'Con una cuenta puedes reservar y ver tus citas.'
+                    : 'Te enviamos un enlace para crear una contraseña nueva.'}
               </p>
             </div>
             
             <form onSubmit={handleAuthSubmit} className="p-6 space-y-4">
               {authError && (
-                <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-xs text-red-200 space-y-2">
-                  <p className="font-bold flex items-center gap-1.5 text-red-400">
-                    <span>⚠️ Error de Autenticación Supabase</span>
-                  </p>
-                  <p className="font-mono text-[11px] bg-red-950/40 p-2 rounded border border-red-500/20 text-red-300">
-                    {authError}
-                  </p>
-                  
-                  {authError.includes('Email not confirmed') && (
-                    <div className="pt-2 text-gray-300 space-y-1.5 border-t border-red-500/20">
-                      <p className="font-semibold text-amber-400">¿Cómo solucionar esto?</p>
-                      <p>
-                        Tu proyecto de Supabase tiene activada la confirmación por correo. Puedes:
-                      </p>
-                      <ol className="list-decimal list-inside space-y-1 pl-1 text-[11px] text-gray-300">
-                        <li>Ir al panel de tu proyecto de Supabase.</li>
-                        <li>Navegar a <strong className="text-white">Authentication &gt; Providers &gt; Email</strong>.</li>
-                        <li>Desactivar la opción <strong className="text-white">"Confirm Email"</strong> (Confirmar Correo).</li>
-                        <li>O bien, ejecutar el script SQL para crear un Super Admin ya pre-confirmado.</li>
-                      </ol>
-                    </div>
-                  )}
-
-                  {(authError.toLowerCase().includes('invalid login credentials') || authError.toLowerCase().includes('invalid credentials')) && (
-                    <div className="pt-2 text-gray-300 space-y-1.5 border-t border-red-500/20">
-                      <p className="font-semibold text-amber-400">¿Cómo ingresar por primera vez?</p>
-                      <p>
-                        Si no has ejecutado el script SQL <strong className="text-white">"supabase_schema.sql"</strong> en el editor de SQL de tu consola de Supabase, las credenciales por defecto no funcionarán.
-                      </p>
-                      <p className="text-xs text-amber-500/90 font-medium">
-                        💡 Solución rápida: Haz clic abajo en <strong className="text-white font-semibold">"Crear Cuenta"</strong> para registrar un usuario de forma instantánea. El rol asignado por defecto será de Cliente.
-                      </p>
-                    </div>
-                  )}
-
-                  {(authError.includes('security purposes') || authError.includes('seconds')) && (
-                    <div className="pt-2 text-gray-300 space-y-1 border-t border-red-500/20">
-                      <p className="font-semibold text-amber-400">Límite de velocidad de Supabase</p>
-                      <p>
-                        Has realizado demasiados intentos seguidos. Por favor, espera unos segundos antes de intentar de nuevo.
-                      </p>
-                    </div>
-                  )}
-                </div>
+                <p role="alert" className="bg-red-500/10 border border-red-500/40 rounded-lg p-3 text-sm text-red-200">{authError}</p>
+              )}
+              {recoverSent && (
+                <p role="status" className="bg-emerald-500/10 border border-emerald-500/40 rounded-lg p-3 text-sm text-emerald-100 leading-relaxed">
+                  Si ese correo tiene una cuenta, el enlace llega en unos minutos. Revisa también la carpeta de spam.
+                </p>
               )}
 
               {authMode === 'signup' && (
                 <div>
-                  <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase mb-1">Nombre Completo</label>
+                  <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase mb-1" htmlFor="auth-name">Nombre completo</label>
                   <input
+                    id="auth-name"
+                    autoComplete="name"
                     type="text"
                     required
                     placeholder="Ej. Juan Pérez"
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
-                    className="w-full bg-[#0f1115] border border-[#2d333b] rounded-lg p-2.5 text-sm text-[#e2e8f0] focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+                    className="w-full bg-[#0f1115] border border-[#2d333b] rounded-lg p-2.5 text-sm text-[#e2e8f0] focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
                   />
                 </div>
               )}
               
               <div>
-                <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase mb-1">Correo Electrónico</label>
+                <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase mb-1" htmlFor="auth-email">Correo electrónico</label>
                 <input
+                  id="auth-email"
+                  autoComplete="email"
                   type="email"
                   required
                   placeholder="ejemplo@correo.com"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  className="w-full bg-[#0f1115] border border-[#2d333b] rounded-lg p-2.5 text-sm text-[#e2e8f0] focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+                  className="w-full bg-[#0f1115] border border-[#2d333b] rounded-lg p-2.5 text-sm text-[#e2e8f0] focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
                 />
               </div>
 
+              {authMode !== 'recover' && (
               <div>
-                <label className="block text-xs font-bold text-[#e2e8f0]/80 uppercase mb-1">Contraseña (Mínimo 6 caracteres)</label>
+                <label htmlFor="auth-password" className="block text-xs font-bold text-[#e2e8f0]/80 uppercase mb-1">{authMode === 'signup' ? 'Contraseña (mínimo 6 caracteres)' : 'Contraseña'}</label>
                 <div className="relative">
                   <input
                     type={showPassword ? "text" : "password"}
                     required
-                    placeholder="password"
+                    id="auth-password"
+                    autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
                     value={passwordInput}
                     onChange={(e) => setPasswordInput(e.target.value)}
-                    className="w-full bg-[#0f1115] border border-[#2d333b] rounded-lg p-2.5 pr-10 text-sm text-[#e2e8f0] focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/30"
+                    className="w-full bg-[#0f1115] border border-[#2d333b] rounded-lg p-2.5 pr-10 text-sm text-[#e2e8f0] focus:ring-2 focus:ring-[#c5a059] focus:outline-none placeholder-[#e2e8f0]/55"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-white cursor-pointer select-none"
                     id="toggle-password-visibility"
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                   >
                     {showPassword ? (
-                      <EyeOff className="w-4 h-4 text-[#e2e8f0]/50 hover:text-[#c5a059]" />
+                      <EyeOff className="w-4 h-4 text-[#e2e8f0]/70 hover:text-[#c5a059]" />
                     ) : (
-                      <Eye className="w-4 h-4 text-[#e2e8f0]/50 hover:text-[#c5a059]" />
+                      <Eye className="w-4 h-4 text-[#e2e8f0]/70 hover:text-[#c5a059]" />
                     )}
                   </button>
                 </div>
               </div>
+              )}
+
+              {authMode === 'login' && (
+                <button type="button" onClick={() => switchAuthMode('recover')} className="block ml-auto text-sm text-[#d4b36f] hover:underline font-medium py-1 cursor-pointer">
+                  Olvidé mi contraseña
+                </button>
+              )}
+
+              {authMode === 'signup' && (
+                <p className="text-xs text-[#e2e8f0]/80 leading-relaxed">
+                  Al crear tu cuenta aceptas los{' '}
+                  <a href="/terminos" target="_blank" rel="noreferrer" className="text-[#d4b36f] underline">Términos de uso</a> y la{' '}
+                  <a href="/privacidad" target="_blank" rel="noreferrer" className="text-[#d4b36f] underline">Política de privacidad</a>.
+                </p>
+              )}
 
               <button
                 type="submit"
+                disabled={authBusy}
                 className="w-full bg-[#c5a059] hover:bg-[#b08d4a] text-[#0f1115] font-bold uppercase tracking-wider text-xs py-2.5 rounded-lg transition-colors mt-2 shadow-md"
               >
-                {authMode === 'login' ? 'Entrar' : 'Registrar Cuenta'}
+                {authBusy ? 'Un momento…' : authMode === 'login' ? 'Entrar' : authMode === 'signup' ? 'Crear cuenta' : recoverSent ? 'Enviar otra vez' : 'Enviar enlace'}
               </button>
 
               <div className="text-center mt-4">
                 <button
                   type="button"
-                  onClick={() => setAuthMode(authMode === 'login' ? 'signup' : 'login')}
+                  onClick={() => switchAuthMode(authMode === 'login' ? 'signup' : 'login')}
                   className="text-xs text-[#c5a059] hover:underline font-medium"
                 >
                   {authMode === 'login' 
                     ? '¿No tienes cuenta? Regístrate aquí' 
-                    : '¿Ya tienes cuenta? Inicia sesión'}
+                    : authMode === 'signup' ? '¿Ya tienes cuenta? Inicia sesión' : 'Volver a iniciar sesión'}
                 </button>
               </div>
             </form>
@@ -747,7 +762,7 @@ export default function Header({
               <button
                 type="button"
                 onClick={() => setShowAuthModal(false)}
-                className="text-xs font-semibold text-[#e2e8f0]/60 hover:text-[#e2e8f0] transition-colors"
+                className="text-xs font-semibold text-[#e2e8f0]/70 hover:text-[#e2e8f0] transition-colors"
               >
                 Cancelar
               </button>

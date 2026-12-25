@@ -42,9 +42,9 @@ export default function SetPasswordModal({ user, onClose }: { user: Profile; onC
             <h3 id="set-password-title" className="font-display italic font-bold text-lg text-[#c5a059] flex items-center gap-2">
               <KeyRound className="w-4 h-4" /> Asignar contraseña
             </h3>
-            <p className="text-[11px] text-[#e2e8f0]/60 mt-0.5">{user.full_name} · {user.email}</p>
+            <p className="text-micro text-[#e2e8f0]/70 mt-0.5">{user.full_name} · {user.email}</p>
           </div>
-          <button type="button" onClick={onClose} className="p-1 text-[#e2e8f0]/50 hover:text-[#e2e8f0]" aria-label="Cerrar">
+          <button type="button" onClick={onClose} className="p-1 text-[#e2e8f0]/70 hover:text-[#e2e8f0]" aria-label="Cerrar">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -59,7 +59,7 @@ export default function SetPasswordModal({ user, onClose }: { user: Profile; onC
             className={inputClass}
             aria-label="Nueva contraseña"
           />
-          <button type="button" onClick={() => setShow(!show)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#e2e8f0]/50" aria-label={show ? 'Ocultar' : 'Mostrar'}>
+          <button type="button" onClick={() => setShow(!show)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#e2e8f0]/70" aria-label={show ? 'Ocultar' : 'Mostrar'}>
             {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         </div>
@@ -72,7 +72,7 @@ export default function SetPasswordModal({ user, onClose }: { user: Profile; onC
           className={inputClass}
           aria-label="Repite la contraseña"
         />
-        <p className="text-[10px] text-[#e2e8f0]/40">Mínimo 8 caracteres, con letras y números. Compártela con el usuario por un canal seguro.</p>
+        <p className="text-micro text-[#e2e8f0]/70">Mínimo 8 caracteres, con letras y números. Compártela con el usuario por un canal seguro.</p>
 
         {status && <p className={`text-xs ${status.ok ? 'text-emerald-300' : 'text-red-300'}`} role="status">{status.text}</p>}
 

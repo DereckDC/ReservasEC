@@ -1,20 +1,17 @@
 import { jsPDF } from 'jspdf';
 import { Appointment } from '../types';
 import { db } from './db';
+import { statusLabel, withTax } from './format';
 
 /**
  * Genera y descarga un comprobante de cita en formato PDF de pre-factura elegante y pulido
  */
 export async function downloadTicket(apt: Appointment) {
-  let price = 30.00; // Valor base por defecto
-  try {
-    const services = await db.getServices(apt.business_id);
-    const service = services.find(s => s.id === apt.service_id);
-    if (service) {
-      price = Number(service.price);
-    }
-  } catch (err) {
-    console.error('Error al recuperar precio para la pre-factura:', err);
+  // Precio congelado al reservar (el del servicio pudo cambiar después), más IVA si se cobra aparte
+  let price = withTax(apt.price_at_booking, apt);
+  if (apt.price_at_booking == null) {
+    const service = (await db.getServices(apt.business_id)).find((s) => s.id === apt.service_id);
+    price = Number(service?.price || 0);
   }
 
   // Ecuador usa dólares (USD). El desglose de IVA va en la factura electrónica del SRI, no en este resumen.
@@ -66,7 +63,7 @@ export async function downloadTicket(apt: Appointment) {
   doc.setTextColor(255, 255, 255);
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text('GESTIÓN & RESERVAS INTELIGENTES', 22, 33);
+  doc.text('RESERVAS EN LÍNEA', 22, 33);
 
   // Etiqueta de Documento
   doc.setFillColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
@@ -105,7 +102,7 @@ export async function downloadTicket(apt: Appointment) {
   doc.text(apt.id, 60, y + 10);
   doc.setFont('Helvetica', 'bold');
   doc.setTextColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
-  doc.text(apt.status.toUpperCase(), 60, y + 15);
+  doc.text(statusLabel(apt.status).toUpperCase(), 60, y + 15);
 
   // 3. BLOQUES EMISOR Y RECEPTOR (Lado a lado con fondos suaves)
   y += 24;
@@ -124,8 +121,7 @@ export async function downloadTicket(apt: Appointment) {
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
-  doc.text('ReservasEC Partner Network', 20, y + 16);
-  doc.text('ReservasEC Platform proxy', 20, y + 21);
+  doc.text(apt.branch_name && apt.branch_name !== 'Principal' ? `Sucursal ${apt.branch_name}` : 'Reservado en ReservasEC', 20, y + 16);
 
   // Receptor
   doc.setFillColor(COLOR_LIGHT_BG[0], COLOR_LIGHT_BG[1], COLOR_LIGHT_BG[2]);
@@ -142,8 +138,7 @@ export async function downloadTicket(apt: Appointment) {
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
-  doc.text('Usuario Registrado en App Móvil', 114, y + 16);
-  doc.text('Servicios de Bienestar & Estética', 114, y + 21);
+  if (apt.client_email) doc.text(apt.client_email, 114, y + 16);
 
   // 4. DETALLE DE SERVICIOS (Tabla elegante)
   y += 34;
@@ -237,11 +232,11 @@ export async function downloadTicket(apt: Appointment) {
   doc.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
   
   y += 4.5;
-  doc.text('1. El abono se efectuará directamente en el centro colaborador una vez concluida su cita programada.', 15, y);
+  doc.text('1. Si queda saldo pendiente, se paga en el local o en línea desde "Mis Reservas".', 15, y);
   y += 3.5;
-  doc.text('2. Por cortesía profesional y optimización de tiempos, le solicitamos presentarse con 10 minutos de anticipación.', 15, y);
+  doc.text('2. Te recomendamos llegar 10 minutos antes.', 15, y);
   y += 3.5;
-  doc.text('3. Las reprogramaciones o cancelaciones deberán gestionarse con al menos 2 horas de antelación desde su panel de cliente.', 15, y);
+  doc.text('3. Puedes cancelar desde "Mis Reservas" dentro del plazo que define el negocio.', 15, y);
 
   // 7. AVISO LEGAL Y MARCO
   y += 10;
@@ -263,7 +258,7 @@ export async function downloadTicket(apt: Appointment) {
   doc.setFont('Helvetica', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
-  doc.text('¡Gracias por confiar en los centros de la red ReservasEC!', 105, y, { align: 'center' });
+  doc.text('Gracias por reservar con ReservasEC', 105, y, { align: 'center' });
 
   // Línea decorativa final de pie de página
   doc.setFillColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
