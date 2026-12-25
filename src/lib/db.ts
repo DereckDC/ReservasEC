@@ -302,6 +302,18 @@ export const db = {
     if (error) throw error;
   },
 
+  /** Da más días de prueba (solo superadmin). No toca el plan ni los pagos. */
+  async setTrialEnd(id: string, trialEndsAt: string): Promise<void> {
+    if (!supabase) throw new Error('Supabase no está configurado');
+    const { data, error } = await supabase
+      .from('businesses')
+      .update({ subscription_status: 'trialing', trial_ends_at: trialEndsAt })
+      .eq('id', id)
+      .select('id');
+    if (error) throw rpcError(error);
+    if (!data?.length) throw new Error('No se pudo cambiar la prueba de este negocio.');
+  },
+
   async updateBusiness(id: string, business: Partial<Business>): Promise<Business> {
     if (!supabase) throw new Error('Supabase no está configurado');
     const payload: any = {};

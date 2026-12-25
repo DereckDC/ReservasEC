@@ -1014,7 +1014,7 @@ export default function SuperAdminPanel({
                       className={`border rounded-xl overflow-hidden shadow-xl transition-all flex flex-col justify-between cursor-pointer group ${
                         isEditingThis 
                           ? 'bg-[#1c2128] border-[#c5a059] ring-2 ring-[#c5a059]/20' 
-                          : 'bg-[#1c2128] border-[#2d333b] hover:border-[#c5a059]/40 hover:bg-[#1f2631]/20'
+                          : 'bg-[#1c2128] border-[#2d333b] hover:border-[#c5a059]/40 hover:bg-[#222a33]'
                       }`}
                     >
                       <div className="p-4 space-y-2">
